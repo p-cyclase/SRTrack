@@ -6,20 +6,20 @@ SRT形式の字幕出力を支援するプラグインです。
 
 ## 主な機能
 
-- `SRTrack Exporter`
+- SRTrack Exporter
 
   タイムライン上のテキスト情報を集めてSRTファイルを出力します。標準テキストオブジェクトのほか、PSDToolkit2のセリフ準備オブジェクト、後述のSRTrack Objectに対応しています。
 
-- `SRTrack Object`
+- SRTrack Object
 
   タイムライン上にSRTファイルを配置できるオブジェクトです。上位レイヤの動画オブジェクトの設定値と連動し、対応する字幕をExporterから出力することができます。
 
-- `SRTrack Importer`
+- SRTrack Importer
 
   タイムラインに動画ファイルをドロップしたとき、フォルダ内に動画ファイルと同名のSRTファイルがあれば動画オブジェクトとSRTrack Objectをグループ化して配置します。また、SRTファイル単体をSRTrack Objectとしてドロップすることもできます。
   インポート機能は個別でオンオフ可能です。
 
-- `Preview`
+- Preview
 
   SRTrack Objectの字幕内容を編集画面でプレビューできます。動画には出力されません。
 
