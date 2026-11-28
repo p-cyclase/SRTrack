@@ -92,7 +92,7 @@ readme.txt  （読むだけ。コピー不要）
 
 解決しない場合は、[GitHub Issues](https://github.com/p-cyclase/SRTrack/issues) で報告を受け付けています。可能であれば、再現手順、期待した結果、実際の結果、SRTrack・AviUtl2・前提プラグインの版を記入してください。
 
-Exporter の問題は結果画面の `共通ログをコピー`、Importer の問題は `SRTrack 設定` の `診断ログ` から診断情報をコピーして添えると、調査に役立ちます。Preview の問題は、現時点では編集画面のメッセージと再現手順を添えてください。Preview 用の診断表示は次回以降の更新で追加を予定しています。詳しくは [開発・不具合報告について](CONTRIBUTING.md) を参照してください。
+Exporter の問題は結果画面の `共通ログをコピー`、Importer の問題は `SRTrack 設定` の `診断ログ` から診断情報をコピーして添えると、調査に役立ちます。Preview の問題は、`SRTrack 設定` で `Preview の診断情報を表示する` をオンにし、編集画面の診断表示と再現手順を添えてください。Preview の診断表示は動画・SRT・共通診断ログには含まれません。詳しくは [開発・不具合報告について](CONTRIBUTING.md) を参照してください。
 
 ## 開発・仕様
 
