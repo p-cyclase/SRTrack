@@ -4,6 +4,7 @@
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -12,7 +13,9 @@
 
 static bool utf8_to_wide(const char* in,std::wstring& out){if(!in)return false;int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,in,-1,nullptr,0);if(!n)return false;out.resize(n);if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,in,-1,out.data(),n))return false;out.pop_back();return true;}
 static void read_utf8_file(SCRIPT_MODULE_PARAM* p){std::wstring path;if(!utf8_to_wide(p->get_param_string(0),path)||path.empty()){p->set_error(u8"SRT ファイルのパスが不正です");return;}HANDLE f=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);if(f==INVALID_HANDLE_VALUE){p->set_error(u8"SRT ファイルを読み込めません");return;}LARGE_INTEGER size{};if(!GetFileSizeEx(f,&size)||size.QuadPart<0||size.QuadPart>16*1024*1024){CloseHandle(f);p->set_error(u8"SRT ファイルのサイズを取得できないか、大きすぎます");return;}std::string bytes(size_t(size.QuadPart),'\0');DWORD read=0;bool ok=bytes.empty()||(ReadFile(f,bytes.data(),DWORD(bytes.size()),&read,nullptr)&&read==bytes.size());CloseHandle(f);if(!ok||bytes.find('\0')!=std::string::npos){p->set_error(u8"SRT ファイルの内容を取得できません");return;}p->push_result_string(bytes.c_str());}
-static void preview_enabled(SCRIPT_MODULE_PARAM* p){DWORD value=1,type=0,size=sizeof(value);HKEY key=nullptr;bool enabled=true;if(RegOpenKeyExW(HKEY_CURRENT_USER,L"Software\\SRTrack",0,KEY_QUERY_VALUE,&key)==ERROR_SUCCESS){if(RegQueryValueExW(key,L"preview_enabled",nullptr,&type,reinterpret_cast<BYTE*>(&value),&size)==ERROR_SUCCESS&&type==REG_DWORD&&size==sizeof(value))enabled=value!=0;RegCloseKey(key);}p->push_result_boolean(enabled);}
+static bool read_preview_setting(const wchar_t* name,bool fallback){DWORD value=fallback?1:0,type=0,size=sizeof(value);HKEY key=nullptr;if(RegOpenKeyExW(HKEY_CURRENT_USER,L"Software\\SRTrack",0,KEY_QUERY_VALUE,&key)==ERROR_SUCCESS){if(RegQueryValueExW(key,name,nullptr,&type,reinterpret_cast<BYTE*>(&value),&size)!=ERROR_SUCCESS||type!=REG_DWORD||size!=sizeof(value))value=fallback?1:0;RegCloseKey(key);}return value!=0;}
+static void preview_enabled(SCRIPT_MODULE_PARAM* p){p->push_result_boolean(read_preview_setting(L"preview_enabled",true));}
+static void preview_diagnostics_enabled(SCRIPT_MODULE_PARAM* p){p->push_result_boolean(read_preview_setting(L"preview_diagnostics",false));}
 static bool parse_first_number(const char* text,double& value){
  if(!text)return false;errno=0;char* end=nullptr;value=std::strtod(text,&end);
  return end!=text&&errno!=ERANGE&&std::isfinite(value);
@@ -32,7 +35,7 @@ static const char* unavailable_preview_api(EDIT_SECTION* edit){
  if(!edit->get_object_section_frame)return "section_frame";
  return nullptr;
 }
-struct PreviewTimingResult { int video_layer=-1; int section_count=0; };
+struct PreviewTimingResult { int video_layer=-1; int section_count=0; int section_index=-1; };
 static bool preview_video_source_time(EDIT_SECTION* edit,int srtrack_layer,int frame,double frame_rate,double& source_time,PreviewTimingResult* result=nullptr,std::string* failure=nullptr){
  auto fail=[&](const char* phase){if(failure)*failure=phase;return false;};
  if(!std::isfinite(frame_rate)||frame_rate<=0)return fail("frame_rate");
@@ -52,7 +55,7 @@ static bool preview_video_source_time(EDIT_SECTION* edit,int srtrack_layer,int f
    if(end<=start||!read_video_speed(edit,object,start,speed))return fail("playback_speed");
    const int until=std::min(frame,end);
    source_time+=(speed/100.0)*(frame_milliseconds(frame_rate,until)-frame_milliseconds(frame_rate,start));
-   if(frame<end)return true;
+   if(frame<end){if(result)result->section_index=static_cast<int>(i);return true;}
   }
   return fail("section_range");
  }
@@ -62,6 +65,16 @@ static void preview_source_time(SCRIPT_MODULE_PARAM* p){
  if(!p||p->get_param_num()<3)return;
  double source_time=0;if(preview_video_source_time(p->edit,p->get_param_int(0),p->get_param_int(1),p->get_param_double(2),source_time))p->push_result_double(source_time);
 }
-static SCRIPT_MODULE_FUNCTION functions[]={{L"read_utf8_file",read_utf8_file},{L"preview_enabled",preview_enabled},{L"preview_source_time",preview_source_time},{nullptr,nullptr}};
+static void preview_timing_diagnostic(SCRIPT_MODULE_PARAM* p){
+ if(!p||p->get_param_num()<3)return;
+ double source_time=0;PreviewTimingResult result{};std::string failure;
+ const bool ok=preview_video_source_time(p->edit,p->get_param_int(0),p->get_param_int(1),p->get_param_double(2),source_time,&result,&failure);
+ char text[256]{};
+ if(ok){std::snprintf(text,sizeof(text),"経路=module 動画レイヤー=%d シーンフレーム=%d 区間=%d/%d",result.video_layer,p->get_param_int(1),result.section_index+1,result.section_count);}
+ else if(result.video_layer>0){std::snprintf(text,sizeof(text),"経路=fallback 動画レイヤー=%d シーンフレーム=%d 失敗段階=%s",result.video_layer,p->get_param_int(1),failure.c_str());}
+ else{std::snprintf(text,sizeof(text),"経路=fallback シーンフレーム=%d 失敗段階=%s",p->get_param_int(1),failure.c_str());}
+ p->push_result_string(text);
+}
+static SCRIPT_MODULE_FUNCTION functions[]={{L"read_utf8_file",read_utf8_file},{L"preview_enabled",preview_enabled},{L"preview_diagnostics_enabled",preview_diagnostics_enabled},{L"preview_source_time",preview_source_time},{L"preview_timing_diagnostic",preview_timing_diagnostic},{nullptr,nullptr}};
 static SCRIPT_MODULE_TABLE table={L"SRTrack Module 0.2 by p_cyclase",functions};
 extern "C" __declspec(dllexport) SCRIPT_MODULE_TABLE* GetScriptModuleTable(){return &table;}

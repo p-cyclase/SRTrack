@@ -84,8 +84,9 @@ BEGIN
     AUTORADIOBUTTON "SRTrack Object", 2003, 31, 54, 110, 12, WS_GROUP
     AUTORADIOBUTTON "SRTrack Object (fix)", 2004, 139, 54, 105, 12
     LTEXT "Importer の設定変更は、AviUtl2 を再起動した後のファイルドロップから反映されます。", -1, 17, 80, 232, 20
-    GROUPBOX "Preview", -1, 8, 114, 250, 34
+    GROUPBOX "Preview", -1, 8, 114, 250, 49
     AUTOCHECKBOX "編集画面に字幕プレビューを表示する", 2008, 17, 126, 200, 12
+    AUTOCHECKBOX "Preview の診断情報を表示する", 2009, 17, 141, 200, 12
 END
 
 107 DIALOGEX 0, 0, 266, 175

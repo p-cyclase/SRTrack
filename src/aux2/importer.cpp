@@ -25,6 +25,7 @@ struct ImporterSettings {
   bool srt_drop = true;
   bool fix = false;
   bool preview_enabled = true;
+  bool preview_diagnostics = false;
 };
 
 ImporterSettings importer_settings;
@@ -57,6 +58,7 @@ void load_importer_settings() {
   loaded.fix = read_dword(key, L"importer_srt_fix",
                           read_dword(key, L"importer_srt_standalone", loaded.fix));
   loaded.preview_enabled = read_dword(key, L"preview_enabled", loaded.preview_enabled);
+  loaded.preview_diagnostics = read_dword(key, L"preview_diagnostics", loaded.preview_diagnostics);
   RegCloseKey(key);
   importer_settings = loaded;
 }
@@ -76,7 +78,8 @@ bool save_importer_settings(const ImporterSettings& settings) {
   const bool ok = put(L"importer_video_pair", settings.video_pair) &&
                   put(L"importer_srt_drop", settings.srt_drop) &&
                   put(L"importer_srt_fix", settings.fix) &&
-                  put(L"preview_enabled", settings.preview_enabled);
+                  put(L"preview_enabled", settings.preview_enabled) &&
+                  put(L"preview_diagnostics", settings.preview_diagnostics);
   RegCloseKey(key);
   return ok;
 }
@@ -258,6 +261,8 @@ INT_PTR CALLBACK importer_settings_dialog(HWND dialog, UINT message,
                    importer_settings.srt_drop ? BST_CHECKED : BST_UNCHECKED, 0);
       SendMessageW(settings_control(dialog, 2008), BM_SETCHECK,
                    importer_settings.preview_enabled ? BST_CHECKED : BST_UNCHECKED, 0);
+      SendMessageW(settings_control(dialog, 2009), BM_SETCHECK,
+                   importer_settings.preview_diagnostics ? BST_CHECKED : BST_UNCHECKED, 0);
       CheckRadioButton(settings_page, 2003, 2004, importer_settings.fix ? 2004 : 2003);
       enable_srt_object_choices(dialog);
       refresh_diagnostic_log(dialog);
@@ -295,11 +300,13 @@ INT_PTR CALLBACK importer_settings_dialog(HWND dialog, UINT message,
         next.srt_drop = SendMessageW(settings_control(dialog, 2002), BM_GETCHECK, 0, 0) == BST_CHECKED;
         next.fix = SendMessageW(settings_control(dialog, 2004), BM_GETCHECK, 0, 0) == BST_CHECKED;
         next.preview_enabled = SendMessageW(settings_control(dialog, 2008), BM_GETCHECK, 0, 0) == BST_CHECKED;
+        next.preview_diagnostics = SendMessageW(settings_control(dialog, 2009), BM_GETCHECK, 0, 0) == BST_CHECKED;
         if (!save_importer_settings(next)) {
           MessageBoxW(dialog, L"設定を保存できませんでした。",
                       L"SRTrack 設定", MB_ICONERROR);
           return TRUE;
         }
+        importer_settings = next;
         EndDialog(dialog, IDOK);
         return TRUE;
       }

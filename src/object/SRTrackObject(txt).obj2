@@ -17,10 +17,25 @@ local function global_preview_enabled()
     return not read_ok or enabled ~= false
 end
 
+local function diagnostics_enabled()
+    local ok, module = pcall(function() return obj.module("SRTrack") end)
+    if not ok or not module or not module.preview_diagnostics_enabled then
+        return false
+    end
+    local read_ok, enabled = pcall(module.preview_diagnostics_enabled)
+    return read_ok and enabled == true
+end
+
 if obj.getinfo("saving") or not preview or not global_preview_enabled() or not text or text == "" then
     clear()
 else
-    obj.setfont("MS UI Gothic", 48, 3, 0xffffff, 0x400000, true)
-    obj.load("text", "[SRTrack] " .. text, 0, 0, 4)
+    local detail = nil
+    if diagnostics_enabled() then
+        local frame = (tonumber(obj.frame_s) or 0) + (tonumber(obj.frame) or 0)
+        detail = "[SRTrack: 診断] 経路=text シーンフレーム=" .. tostring(frame)
+    end
+    obj.setfont("MS UI Gothic", detail and 24 or 48, 3,
+        detail and 0xff80ff or 0xffffff, detail and 0x400040 or 0x400000, true)
+    obj.load("text", "[SRTrack] " .. text .. (detail and "\n" .. detail or ""), 0, 0, 4)
     obj.draw()
 end

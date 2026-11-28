@@ -73,6 +73,15 @@ local function global_preview_enabled()
     return not read_ok or enabled ~= false
 end
 
+local function preview_diagnostics_enabled()
+    local ok, module = pcall(function() return obj.module("SRTrack") end)
+    if not ok or not module or not module.preview_diagnostics_enabled then
+        return false
+    end
+    local read_ok, enabled = pcall(module.preview_diagnostics_enabled)
+    return read_ok and enabled == true
+end
+
 local function preview_text(captions, source_time)
     local active = {}
     for _, caption in ipairs(captions or {}) do
@@ -86,8 +95,12 @@ local function preview_text(captions, source_time)
     return table.concat(active, "\n")
 end
 
-local function draw_preview(text, color, outline)
-    obj.setfont("MS UI Gothic", 48, 3, color, outline, true)
+local function draw_preview(text, color, outline, diagnostic)
+    if diagnostic and diagnostic ~= "" then
+        text = text .. "\n[SRTrack: 診断] " .. diagnostic
+        color, outline = 0xff80ff, 0x400040
+    end
+    obj.setfont("MS UI Gothic", diagnostic and 24 or 48, 3, color, outline, true)
     obj.load("text", text, 0, 0, 4)
     obj.draw()
 end
@@ -97,16 +110,16 @@ local function clear_preview()
     obj.draw()
 end
 
-local function draw_notice(text)
-    draw_preview("[SRTrack: 注意] " .. text, 0xffa040, 0x403000)
+local function draw_notice(text, diagnostic)
+    draw_preview("[SRTrack: 注意] " .. text, 0xffa040, 0x403000, diagnostic)
 end
 
-local function draw_setting(text)
-    draw_preview("[SRTrack: 設定] " .. text, 0xffff80, 0x404000)
+local function draw_setting(text, diagnostic)
+    draw_preview("[SRTrack: 設定] " .. text, 0xffff80, 0x404000, diagnostic)
 end
 
-local function draw_read_failure(text)
-    draw_preview("[SRTrack: 読み込みに失敗] " .. text, 0xff8080, 0x400000)
+local function draw_read_failure(text, diagnostic)
+    draw_preview("[SRTrack: 読み込みに失敗] " .. text, 0xff8080, 0x400000, diagnostic)
 end
 
 -- obj.getvalue(layer, ...) reads the Object present on that layer at the
@@ -138,6 +151,7 @@ local function nearest_upper_video_state()
             end
             local loop = loop_value == true or loop_value == 1 or loop_value == "1" or loop_value == "true"
             return {
+                video_layer = video_layer,
                 position = position,
                 speed = speed,
                 loop = loop,
@@ -146,6 +160,15 @@ local function nearest_upper_video_state()
         end
     end
     return nil, "上側に動画 Object がありません"
+end
+
+local function diagnostic_state(state, status)
+    if not preview_diagnostics_enabled() then return nil end
+    local frame = (tonumber(obj.frame_s) or 0) + (tonumber(obj.frame) or 0)
+    if state and state.video_layer then
+        return "動画レイヤー=" .. tostring(state.video_layer) .. " シーンフレーム=" .. tostring(frame) .. " 状態=" .. status
+    end
+    return "シーンフレーム=" .. tostring(frame) .. " 状態=" .. status
 end
 
 local function midpoint_aware_source_time()
@@ -165,17 +188,34 @@ local function midpoint_aware_source_time()
     return tonumber(source_time)
 end
 
+local function midpoint_timing_diagnostic()
+    if not preview_diagnostics_enabled() then return nil end
+    local ok, module = pcall(function() return obj.module("SRTrack") end)
+    local object_start = tonumber(obj.frame_s)
+    local current_frame = tonumber(obj.frame)
+    local frame_rate = tonumber(obj.framerate) or tonumber(obj.getpoint("framerate"))
+    if not ok or not module or not module.preview_timing_diagnostic
+        or not obj.layer or not object_start or not current_frame or not frame_rate then
+        local frame = (object_start or 0) + (current_frame or 0)
+        return "経路=fallback シーンフレーム=" .. tostring(frame) .. " 失敗段階=module_missing"
+    end
+    local read_ok, result = pcall(module.preview_timing_diagnostic,
+        obj.layer, object_start + current_frame, frame_rate)
+    if read_ok then return tostring(result) end
+    return "経路=fallback シーンフレーム=" .. tostring(object_start + current_frame) .. " 失敗段階=module_call"
+end
+
 if obj.getinfo("saving") or not preview or not global_preview_enabled() then
     clear_preview()
 elseif not file or file == "" then
-    draw_setting("SRT ファイルが指定されていません")
+    draw_setting("SRT ファイルが指定されていません", diagnostic_state(nil, "SRT未指定"))
 else
     local state, state_error = nearest_upper_video_state()
     if not state then
         if state_error == "上側に動画 Object がありません" then
-            draw_notice(state_error)
+            draw_notice(state_error, diagnostic_state(nil, "動画なし"))
         else
-            draw_read_failure(state_error)
+            draw_read_failure(state_error, diagnostic_state(nil, "再生設定未取得"))
         end
         return
     end
@@ -193,31 +233,36 @@ else
     local message = global[error_key] or ""
     local bytes = global[bytes_key] or ""
     if message ~= "" then
-        draw_read_failure(message)
+        draw_read_failure(message, diagnostic_state(state, "SRT読込失敗"))
     else
         local captions = parse_srt(bytes)
         if #captions == 0 and bytes ~= "" then
-            draw_read_failure("有効な SRT 字幕が見つかりません")
+            draw_read_failure("有効な SRT 字幕が見つかりません", diagnostic_state(state, "SRT字幕なし"))
         else
             local source_time = midpoint_aware_source_time()
+            local diagnostic = midpoint_timing_diagnostic()
             if source_time == nil then
                 source_time = state.position * 1000
                     + (state.speed / 100) * (state.offset + obj.time) * 1000
+                diagnostic = diagnostic or diagnostic_state(state, "単一区間")
             end
             local in_range = true
             if state.loop then
                 if not source_duration or source_duration <= 0 then
-                    draw_setting("ループ再生には全長が必要です")
+                    draw_setting("ループ再生には全長が必要です", diagnostic_state(state, "全長不足"))
                     return
                 end
                 source_time = source_time % (source_duration * 1000)
                 in_range = true
             end
             local text = in_range and preview_text(captions, source_time) or ""
+            if diagnostic then
+                diagnostic = diagnostic .. string.format(" 元時刻=%.3fs", source_time / 1000)
+            end
             if text == "" then
-                clear_preview()
+                if diagnostic then draw_preview("", 0xffffff, 0x000000, diagnostic) else clear_preview() end
             else
-                draw_preview("[SRTrack] " .. text, 0xffffff, 0x000000)
+                draw_preview("[SRTrack] " .. text, 0xffffff, 0x000000, diagnostic)
             end
         end
     end

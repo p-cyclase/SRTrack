@@ -7,14 +7,32 @@
 --track@source_duration:全長,0,86400,0,0.001
 --check@preview:字幕プレビュー,true
 
-local function draw(text, color)
-    obj.setfont("MS UI Gothic", 48, 3, color or 0xffffff, 0x400000, true)
+local function diagnostics_enabled()
+    local ok,module=pcall(function() return obj.module("SRTrack") end)
+    if not ok or not module or not module.preview_diagnostics_enabled then return false end
+    local read_ok,enabled=pcall(module.preview_diagnostics_enabled)
+    return read_ok and enabled==true
+end
+local function diagnostic(now)
+    if not diagnostics_enabled() then return nil end
+    local frame=(tonumber(obj.frame_s) or 0)+(tonumber(obj.frame) or 0)
+    local value="経路=fixed シーンフレーム="..tostring(frame)
+    if now~=nil then value=value..string.format(" 元時刻=%.3fs",now/1000) end
+    return value
+end
+local function diagnostic_status(status)
+    local value=diagnostic(nil)
+    return value and value.." 状態="..status or nil
+end
+local function draw(text, color, detail)
+    if detail and detail~="" then text=text.."\n[SRTrack: 診断] "..detail;color=0xff80ff end
+    obj.setfont("MS UI Gothic", detail and 24 or 48, 3, color or 0xffffff, detail and 0x400040 or 0x400000, true)
     obj.load("text", text, 0, 0, 4)
     obj.draw()
 end
 local function clear() obj.load("text", ""); obj.draw() end
-local function setting(text) draw("[SRTrack: 設定] "..text,0xffff80) end
-local function read_failure(text) draw("[SRTrack: 読み込みに失敗] "..text,0xff8080) end
+local function setting(text,detail) draw("[SRTrack: 設定] "..text,0xffff80,detail) end
+local function read_failure(text,detail) draw("[SRTrack: 読み込みに失敗] "..text,0xff8080,detail) end
 local function global_preview_enabled()
     local ok,module=pcall(function() return obj.module("SRTrack") end)
     if not ok or not module or not module.preview_enabled then return true end
@@ -50,9 +68,9 @@ local function captions(bytes)
     return out
 end
 if obj.getinfo("saving") or not preview or not global_preview_enabled() then clear()
-elseif not file or file=="" then setting("SRT ファイルが指定されていません")
-elseif not speed or speed<=0 then setting("SRT 再生速度は正の値にしてください")
-elseif loop and (not source_duration or source_duration<=0) then setting("ループ再生には全長が必要です")
+elseif not file or file=="" then setting("SRT ファイルが指定されていません",diagnostic_status("SRT未指定"))
+elseif not speed or speed<=0 then setting("SRT 再生速度は正の値にしてください",diagnostic_status("再生設定不正"))
+elseif loop and (not source_duration or source_duration<=0) then setting("ループ再生には全長が必要です",diagnostic_status("全長不足"))
 else
     local key="__srtrack_fix_"..obj.id
     if global[key.."_path"]~=file then
@@ -69,16 +87,17 @@ else
     end
     local err=global[key.."_error"] or ""
     local bytes=global[key.."_bytes"] or ""
-    if err~="" then read_failure(err) else
+    if err~="" then read_failure(err,diagnostic_status("SRT読込失敗")) else
         local parsed=captions(bytes)
         if #parsed==0 and bytes~="" then
-            read_failure("有効な SRT 字幕が見つかりません")
+            read_failure("有効な SRT 字幕が見つかりません",diagnostic_status("SRT字幕なし"))
         else
             local now=position*1000+(speed/100)*obj.time*1000
             if loop then now=now%(source_duration*1000) end
+            local detail=diagnostic(now)
             local text={}
             for _,c in ipairs(parsed) do if c.a<=now and now<c.b then text[#text+1]=c.text end end
-            if #text==0 then clear() else draw("[SRTrack] "..table.concat(text,"\n")) end
+            if #text==0 then if detail then draw("",nil,detail) else clear() end else draw("[SRTrack] "..table.concat(text,"\n"),nil,detail) end
         end
     end
 end
