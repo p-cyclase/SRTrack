@@ -35,7 +35,7 @@ SRTrack は AviUtl2 / ExEdit2 2.1.13、GCMZDrops2、L-SMASH Works を導入し�
 - `SRTrack Object` を `SRTrack Object (fix)` へ固定する変換
 - SRT 内の字幕を `SRTrack Object (txt)` の個別 Object へ分割する変換
 - 最終 SRT の開始・終了時刻を、指定した間隔（例：0.5秒、1秒）へ丸める設定
-- 設定パネルからオン・オフでき、報告に役立つ情報を編集画面へ表示する Preview 診断モード
+- 設定パネルからオン・オフでき、報告に役立つ情報を編集画面へ表示する Preview 診断モード（仕様策定済み）
 - 利用者からの報告に基づく互換性、診断、操作性の改善
 
 実装の時期や内容を約束するものではありません。要望や優先順位についての意見も [GitHub Issues](https://github.com/p-cyclase/SRTrack/issues) で受け付けます。
