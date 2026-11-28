@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `SRTrack 設定` を保存した直後に開き直すと、Importer・Preview 関連のチェック状態が古い表示へ戻る問題を修正。
+
 ## [0.1.1] - 2026-11-19
 
 ### Added
