@@ -109,7 +109,7 @@ inline std::vector<TimedBlock> map_srt_to_scene(const std::vector<SrtCaption>& c
         int64_t start = object_start + static_cast<int64_t>((left - source_start) / speed + 0.5);
         int64_t end = object_start + static_cast<int64_t>((right - source_start) / speed + 0.5);
         start = std::max(start, object_start); end = std::min(end, object_end);
-        if (end > start) out.push_back({start, end, caption.text});
+        if (end >= start) out.push_back({start, end, caption.text});
     }
     return out;
 }
@@ -134,7 +134,7 @@ inline std::vector<TimedBlock> map_srt_starts_to_scene(const std::vector<SrtCapt
         int64_t end = scene_start + static_cast<int64_t>(std::llround((caption.end - source_start) / speed));
         start = std::max(start, scene_start);
         end = std::min(end, output_end);
-        if (end > start) out.push_back({start, end, caption.text});
+        if (end >= start) out.push_back({start, end, caption.text});
     }
     return out;
 }
@@ -163,7 +163,7 @@ inline std::vector<TimedBlock> map_looped_srt_starts_to_scene(const std::vector<
             int64_t end = scene_start + static_cast<int64_t>(std::llround((end_source - source_start) / speed));
             start = std::max(start, scene_start);
             end = std::min(end, output_end);
-            if (end > start) out.push_back({start, end, caption.text});
+            if (end >= start) out.push_back({start, end, caption.text});
         }
     }
     std::stable_sort(out.begin(), out.end(), [](const TimedBlock& left, const TimedBlock& right) {
@@ -203,7 +203,7 @@ inline std::vector<TimedBlock> map_looped_srt_to_scene(const std::vector<SrtCapt
             int64_t end = object_start + static_cast<int64_t>(std::llround((right - source_start) / speed));
             start = std::max(start, object_start);
             end = std::min(end, object_end);
-            if (end > start) out.push_back({start, end, caption.text});
+            if (end >= start) out.push_back({start, end, caption.text});
         }
     }
     std::stable_sort(out.begin(), out.end(), [](const TimedBlock& left, const TimedBlock& right) {
@@ -242,7 +242,7 @@ inline std::vector<TimedBlock> integrate_timeline(
     bool active = false;
     SourceTimedCaption current{};
     for (const auto& next : captions) {
-        if (next.end <= next.start || next.text.empty()) continue;
+        if (next.end < next.start || next.text.empty()) continue;
         if (active) {
             // A later start interrupts the active caption, while the active
             // caption's own end still creates a blank interval when earlier.
@@ -254,7 +254,7 @@ inline std::vector<TimedBlock> integrate_timeline(
         current = next;
         active = true;
     }
-    if (active && current.end > current.start) out.push_back({current.start, current.end, current.text});
+    if (active && current.end >= current.start) out.push_back({current.start, current.end, current.text});
     return out;
 }
 
@@ -511,7 +511,7 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
     auto finish = [&] {
         const int64_t start = static_cast<int64_t>(std::llround(active_start));
         const int64_t end = std::min<int64_t>(object_end, static_cast<int64_t>(std::llround(cursor)));
-        if (active && !active_text.empty() && end > start) output.push_back({start, end, active_text});
+        if (active && !active_text.empty() && end >= start) output.push_back({start, end, active_text});
         active = false;
         active_text.clear();
         visible_count = 0;
@@ -623,9 +623,6 @@ inline std::vector<TimedBlock> round_timeline_to_time_boxes(
     std::vector<TimedBlock> blocks, int64_t interval_ms) {
     if (interval_ms <= 0) return blocks;
 
-    blocks.erase(std::remove_if(blocks.begin(), blocks.end(), [](const TimedBlock& block) {
-        return block.end <= block.start || block.text.empty();
-    }), blocks.end());
     std::stable_sort(blocks.begin(), blocks.end(), [](const TimedBlock& a, const TimedBlock& b) {
         return a.start < b.start;
     });
