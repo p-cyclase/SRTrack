@@ -42,7 +42,7 @@ SRTrack は AviUtl2 / ExEdit2 2.1.13、GCMZDrops2、L-SMASH Works を導入し�
 
 - `SRTrack Object` を `SRTrack Object (fix)` へ固定する変換
 - SRT 内の字幕を `SRTrack Object (txt)` の個別 Object へ分割する変換
-- 最終 SRT の開始・終了時刻を、指定した間隔（例：0.5秒、1秒）へ丸める設定
+- 最終 SRT を指定した間隔（例：0.5秒、1秒）の時間箱へ再配置する時刻丸め。短い境界またぎは長く存在する側へ寄せ、長い字幕は丸めた終端までを一つの箱として結合する
 - 利用者からの報告に基づく互換性、診断、操作性の改善
 
 実装の時期や内容を約束するものではありません。要望や優先順位についての意見も [GitHub Issues](https://github.com/p-cyclase/SRTrack/issues) で受け付けます。
