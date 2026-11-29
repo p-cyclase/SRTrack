@@ -581,9 +581,11 @@ inline std::vector<TimedBlock> merge_timed_blocks(const std::vector<TimedBlock>&
     std::vector<TimedBlock> out;
     for (size_t i = 0; i < raw.size();) {
         TimedBlock block = raw[i++];
-        while (block.end - block.start < minimum_duration_ms) {
+        // The same inclusive duration rule handles every caption, including
+        // equal-start candidates whose duration is zero.
+        while (block.end - block.start <= minimum_duration_ms) {
             const int64_t required_end = block.start + minimum_duration_ms;
-            if (i == raw.size() || raw[i].start >= required_end) {
+            if (i == raw.size() || raw[i].start > required_end) {
                 // Keep an independent short caption when it can reach the
                 // minimum duration before the next caption starts.
                 block.end = required_end;
@@ -605,7 +607,7 @@ inline std::vector<TimedBlock> fill_short_gaps(std::vector<TimedBlock> blocks,
         TimedBlock& current = blocks[i];
         const TimedBlock& next = blocks[i + 1];
         const int64_t gap = next.start - current.end;
-        if (gap >= 0 && gap < minimum_gap_ms) {
+        if (gap >= 0 && gap <= minimum_gap_ms) {
             current.end = next.start;
         }
     }

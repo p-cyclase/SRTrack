@@ -74,6 +74,11 @@ int main() {
   assert(simultaneous[3].end == 1000 && simultaneous[3].text == "d");
   auto joined = merge_timed_blocks(simultaneous, 500);
   assert(joined.size() == 1 && joined[0].start == 0 && joined[0].end == 1000 && joined[0].text == "abcd");
+  auto joined_with_zero_minimum = merge_timed_blocks(simultaneous, 0);
+  assert(joined_with_zero_minimum.size() == 1 &&
+         joined_with_zero_minimum[0].start == 0 &&
+         joined_with_zero_minimum[0].end == 1000 &&
+         joined_with_zero_minimum[0].text == "abcd");
   auto reverse_simultaneous = integrate_timeline({
       {0, 1000, "d", 3, 0}, {0, 1000, "b", 1, 0},
       {0, 1000, "a", 0, 0}, {0, 1000, "c", 2, 0}},
@@ -84,9 +89,8 @@ int main() {
   auto ordinary_short = merge_timed_blocks({{0, 100, "A"}, {300, 1000, "B"}}, 500);
   assert(ordinary_short.size() == 1 && ordinary_short[0].start == 0 && ordinary_short[0].end == 1000 && ordinary_short[0].text == "AB");
   auto independently_extended = merge_timed_blocks({{0, 100, "A"}, {500, 1000, "B"}}, 500);
-  assert(independently_extended.size() == 2);
-  assert(independently_extended[0].start == 0 && independently_extended[0].end == 500 && independently_extended[0].text == "A");
-  assert(independently_extended[1].start == 500 && independently_extended[1].end == 1000 && independently_extended[1].text == "B");
+  assert(independently_extended.size() == 1);
+  assert(independently_extended[0].start == 0 && independently_extended[0].end == 1000 && independently_extended[0].text == "AB");
   auto separated_short = merge_timed_blocks({{0, 100, "A"}, {700, 800, "B"}}, 500);
   assert(separated_short.size() == 2);
   assert(separated_short[0].start == 0 && separated_short[0].end == 500 && separated_short[0].text == "A");
@@ -101,7 +105,7 @@ int main() {
   auto filled_gap = fill_short_gaps({{0, 100, "A"}, {250, 800, "B"}}, 200);
   assert(filled_gap[0].end == 250 && filled_gap[0].text == "A");
   auto exact_gap = fill_short_gaps({{0, 100, "A"}, {300, 800, "B"}}, 200);
-  assert(exact_gap[0].end == 100);
+  assert(exact_gap[0].end == 300);
   auto cross_source_gap = fill_short_gaps({{0, 100, "A"}, {250, 800, "B"}}, 200);
   assert(cross_source_gap[0].end == 250);
   auto disabled_gap = fill_short_gaps({{0, 100, "A"}, {250, 800, "B"}}, 0);
