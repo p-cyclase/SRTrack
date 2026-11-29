@@ -142,6 +142,19 @@ int main() {
   assert(unboxed.size() == 1 && unboxed[0].start == 100 && unboxed[0].end == 300);
   auto source_boundary = round_timeline_to_time_boxes({{100, 400, "A"}, {400, 800, "B"}}, 1000);
   assert(source_boundary.size() == 1 && source_boundary[0].start == 0 && source_boundary[0].end == 1000 && source_boundary[0].text == "AB");
+  auto zero_box = round_timeline_to_time_boxes({{0, 0, "Z"}}, 1000);
+  assert(zero_box.size() == 1 && zero_box[0].start == 0 && zero_box[0].end == 1000 && zero_box[0].text == "Z");
+  auto preserved_boxes = round_timeline_to_time_boxes({{0, 0, "A"}, {100, 900, "B"},
+                                                        {900, 1300, "C"}, {1300, 2800, "D"},
+                                                        {2800, 3500, "E"}}, 1000);
+  std::string preserved_text;
+  for (const auto& block : preserved_boxes) preserved_text += block.text;
+  assert(preserved_text == "ABCDE");
+  auto long_box_with_inner = round_timeline_to_time_boxes({{1200, 4500, "L"}, {4600, 4700, "M"}}, 1000);
+  assert(long_box_with_inner.size() == 1 && long_box_with_inner[0].start == 1000 &&
+         long_box_with_inner[0].end == 5000 && long_box_with_inner[0].text == "LM");
+  auto exact_boundary = round_timeline_to_time_boxes({{0, 1000, "A"}, {1000, 2000, "B"}}, 1000);
+  assert(exact_boundary.size() == 2 && exact_boundary[0].text == "A" && exact_boundary[1].text == "B");
 
   auto clipped = clip_and_rebase_timeline({{1000, 1000, "Z"}, {1000, 4000, "A"}, {5000, 7000, "B"}},
                                            1000, 6000);
