@@ -43,7 +43,9 @@ SRTrack Object には、検出した SRT パス、元動画の長さを表す `�
 
 ## 6.3 SRT 単体のドロップ
 
-`.srt` 単体をドロップした場合、Importer は AviUtl2 SDK の Object 作成 API で `SRTrack Object` を直接一つ配置する。動画との組、グループ、複数 Object エイリアスを必要としないため、この経路で一時 `.object` エイリアスは生成しない。SRT の最大終了時刻を Object 長とし、有効な時刻を得られない場合は最小 1 フレームとする。
+`.srt` 単体をドロップした場合、Importer は AviUtl2 SDK の Object 作成 API で `SRTrack Object` を直接一つ配置する。動画との組、グループ、複数 Object エイリアスを必要としないため、この経路で一時 `.object` エイリアスは生成しない。SRT の最大終了時刻を Object 長とする。
+
+SRT を読み込めない、または有効な字幕終了時刻を得られない場合は、Object を作成しない。Importer はエラー診断を記録し、元の SRT ファイルを変更しない。読み込めない SRT を参照する最小長の Object を作成して、後から失敗を知らせることはしない。
 
 この初期実装は、動画とグループ化せず、`全長 D` を `0` に設定する。SRT 単体取込では `SRTrack Object (fix)` も選べるが、既定は上側の動画が必要な `SRTrack Object` とする。`txt` 型はテキスト専用のため SRT 単体取込の選択肢に含めない。選択値は Importer 設定で保存し、AviUtl2 の次回起動時から適用する。
 
