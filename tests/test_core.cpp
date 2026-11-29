@@ -79,6 +79,12 @@ int main() {
          joined_with_zero_minimum[0].start == 0 &&
          joined_with_zero_minimum[0].end == 1000 &&
          joined_with_zero_minimum[0].text == "abcd");
+  auto unresolved_zero = merge_timed_blocks({{0, 0, "Z"}}, 0);
+  assert(unresolved_zero.size() == 1 && unresolved_zero[0].start == 0 &&
+         unresolved_zero[0].end == 0 && unresolved_zero[0].text == "Z");
+  size_t zero_omitted = 0;
+  auto shifted_zero = shift_timeline(unresolved_zero, 0, &zero_omitted);
+  assert(zero_omitted == 0 && shifted_zero.size() == 1 && shifted_zero[0].text == "Z");
   auto reverse_simultaneous = integrate_timeline({
       {0, 1000, "d", 3, 0}, {0, 1000, "b", 1, 0},
       {0, 1000, "a", 0, 0}, {0, 1000, "c", 2, 0}},
@@ -189,4 +195,7 @@ int main() {
   auto emoji_removed = build_timing_controlled_text("<r10>A<&無効な文字列><w*0.2>C", 0, 10000, 0, true, false);
   assert(emoji_removed.size() == 2 && emoji_removed[0].end == 600 && emoji_removed[0].text == "A");
   assert(emoji_removed[1].start == 600 && emoji_removed[1].text == "AC");
+  bool text_after_object_end = false;
+  auto truncated_timing = build_timing_controlled_text("A<w10>B", 0, 1000, 0, true, true, &text_after_object_end);
+  assert(text_after_object_end && truncated_timing.size() == 1 && truncated_timing[0].text == "A");
 }

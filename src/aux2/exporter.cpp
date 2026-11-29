@@ -381,7 +381,7 @@ static bool append_txt_source(EDIT_SECTION* edit,OBJECT_HANDLE object,const OBJE
  sources.push_back({frame_milliseconds(location.start,edit->info->rate,edit->info->scale),frame_milliseconds(location.end+1,edit->info->rate,edit->info->scale),std::move(text),location.layer,order++});
  return true;
 }
-static void append_text_source(EDIT_SECTION* edit,OBJECT_HANDLE object,const OBJECT_LAYER_FRAME& location,const wchar_t* effect,int layer,std::vector<SourceTimedCaption>& sources,size_t& order){
+static void append_text_source(EDIT_SECTION* edit,OBJECT_HANDLE object,const OBJECT_LAYER_FRAME& location,const wchar_t* effect,int layer,std::vector<SourceTimedCaption>& sources,size_t& order,ExportDiagnostics& diagnostics){
  std::string raw_text;if(!get_object_item_string(edit,object,effect,L"テキスト",raw_text))return;
  const int64_t start=frame_milliseconds(location.start,edit->info->rate,edit->info->scale),end=frame_milliseconds(location.end+1,edit->info->rate,edit->info->scale);
  if(!settings.reflect_timing){std::string text=sanitize_aviutl_text(raw_text,settings.keep_ruby,settings.keep_emoji);if(!empty_text(text))sources.push_back({start,end,std::move(text),layer,order++});return;}
@@ -389,7 +389,9 @@ static void append_text_source(EDIT_SECTION* edit,OBJECT_HANDLE object,const OBJ
  // objects do not; their documented-safe fallback is instantaneous display.
  double initial_speed=0;std::string speed_value;
  if(get_object_item_string(edit,object,effect,L"表示速度",speed_value)){double parsed=0;if(parse_number(speed_value,parsed)&&parsed>=0)initial_speed=parsed;}
- auto blocks=build_timing_controlled_text(raw_text,start,end,initial_speed,settings.keep_ruby,settings.keep_emoji);
+ bool text_after_object_end=false;
+ auto blocks=build_timing_controlled_text(raw_text,start,end,initial_speed,settings.keep_ruby,settings.keep_emoji,&text_after_object_end);
+ if(text_after_object_end)export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-TIMING-OBJECT-END",L"待機・表示速度の計算後、Object 終端より後に表示される本文があります。",L"動画上で表示されない終端後の本文は出力しません。",effect,&location);
  for(auto& block:blocks)if(!empty_text(block.text))sources.push_back({block.start,block.end,std::move(block.text),layer,order++});
 }
 static void export_subtitles(EDIT_SECTION* edit){
@@ -407,7 +409,7 @@ static void export_subtitles(EDIT_SECTION* edit){
  for(int layer:layers){int pos=0;while(pos<=edit->info->frame_max){auto obj=edit->find_object(layer,pos);if(!obj)break;auto loc=edit->get_object_layer_frame(obj);if(loc.layer!=layer||loc.end<pos||loc.end==INT_MAX){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-OBJECT-LOCATION",L"Object のタイムライン範囲を取得できません。",L"このレイヤーの以降の Object を確認できません。",L"",&loc);break;}
   const wchar_t* effect=nullptr;bool isdialogue=edit->count_object_effect(obj,L"セリフ準備@PSDToolKit")>0;const SrtrackEffect srtrack_effect=find_srtrack_effect(edit,obj);bool issrtrack=srtrack_effect.kind!=SrtrackObjectKind::none;
   if(isdialogue){if(settings.dialogue)effect=L"セリフ準備@PSDToolKit";}else if(settings.text&&edit->count_object_effect(obj,L"テキスト")>0)effect=L"テキスト";
-  if(effect){const size_t before=sources.size();append_text_source(edit,obj,loc,effect,layer,sources,source_order);if(sources.size()>before)++caption_count;else{std::string raw_text;if(!get_object_item_string(edit,obj,effect,L"テキスト",raw_text))export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-TEXT-READ",L"テキスト内容を取得できません。",L"この Object を除外しました。",effect,&loc);}}
+  if(effect){const size_t before=sources.size();append_text_source(edit,obj,loc,effect,layer,sources,source_order,diagnostics);if(sources.size()>before)++caption_count;else{std::string raw_text;if(!get_object_item_string(edit,obj,effect,L"テキスト",raw_text))export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-TEXT-READ",L"テキスト内容を取得できません。",L"この Object を除外しました。",effect,&loc);}}
   if(issrtrack&&settings.srtrack){
    if(srtrack_effect.kind==SrtrackObjectKind::text){const size_t before=sources.size();if(!append_txt_source(edit,obj,loc,srtrack_effect.name,sources,source_order))export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-TXT-READ",L"txt Object のテキストを取得できません。",L"この Object を除外しました。",srtrack_effect.name,&loc);else if(sources.size()>before)++caption_count;}
    else {std::vector<SrtCaption> parsed;if(read_srt_source(edit,obj,srtrack_effect.name,loc,parsed,diagnostics)){int64_t source_duration=0;read_source_duration(edit,obj,srtrack_effect.name,source_duration);if(srtrack_effect.kind==SrtrackObjectKind::fix)append_fixed_srt(edit,obj,loc,srtrack_effect.name,parsed,source_duration,edit->info->rate,edit->info->scale,sources,source_order,diagnostics);else append_video_bound_srt(edit,obj,loc,srtrack_effect.name,parsed,source_duration,edit->info->rate,edit->info->scale,sources,source_order,diagnostics);++srt_count;}}

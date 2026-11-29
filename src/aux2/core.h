@@ -494,7 +494,8 @@ inline void append_timing_input_tokens(const std::string& input, bool keep_ruby,
 // reveal is only used to advance time; it never creates one SRT cue per glyph.
 inline std::vector<TimedBlock> build_timing_controlled_text(
     const std::string& source, int64_t object_start, int64_t object_end,
-    double initial_speed, bool keep_ruby, bool keep_emoji) {
+    double initial_speed, bool keep_ruby, bool keep_emoji,
+    bool* text_after_object_end = nullptr) {
     std::vector<TimedBlock> output;
     if (object_end <= object_start) return output;
     std::vector<TimingInputToken> tokens;
@@ -550,6 +551,8 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
                 visible_count += token.visible_units;
                 if (speed > 0) cursor += token.visible_units * 1000.0 / speed;
             }
+        } else if (!token.line_break && !token.output.empty() && text_after_object_end) {
+            *text_after_object_end = true;
         }
     }
     if (active) {
@@ -596,7 +599,7 @@ inline std::vector<TimedBlock> merge_timed_blocks(const std::vector<TimedBlock>&
             block.text += raw[i].text;
             block.end = raw[i++].end;
         }
-        if (block.end > block.start) out.push_back(std::move(block));
+        out.push_back(std::move(block));
     }
     return out;
 }
@@ -768,7 +771,7 @@ inline std::vector<TimedBlock> shift_timeline(const std::vector<TimedBlock>& blo
     std::vector<TimedBlock> out; size_t n=0;
     for (auto block:blocks) {
         block.start+=offset; block.end+=offset;
-        if(block.end<=0 || block.end<=block.start) { ++n; continue; }
+        if(offset<0 && block.end<=0) { ++n; continue; }
         block.start=std::max<int64_t>(0,block.start);
         out.push_back(block);
     }
@@ -793,23 +796,5 @@ inline std::string render_srt(const std::vector<TimedBlock>& blocks) {
         for(char c:blocks[i].text) { if(c=='\n') out+="\r\n"; else if(c!='\r') out+=c; }
         out+="\r\n\r\n";
     }
-    return out;
-}
-
-inline std::string srt(const std::vector<Block>& blocks, int rate, int scale,
-                       int64_t offset_ms = 0, size_t* written = nullptr, size_t* omitted = nullptr) {
-    std::string out;
-    size_t count = 0, skipped = 0;
-    for (size_t i = 0; i < blocks.size(); ++i) {
-        int64_t start = frame_milliseconds(blocks[i].start, rate, scale) + offset_ms;
-        int64_t end = frame_milliseconds(blocks[i].end, rate, scale) + offset_ms;
-        if (end <= 0 || end <= start) { ++skipped; continue; }
-        start = std::max<int64_t>(0, start);
-        out += std::to_string(++count) + "\r\n" + format_milliseconds(start) + " --> " + format_milliseconds(end) + "\r\n";
-        for (char c : blocks[i].text) { if (c == '\n') out += "\r\n"; else if (c != '\r') out += c; }
-        out += "\r\n\r\n";
-    }
-    if (written) *written = count;
-    if (omitted) *omitted = skipped;
     return out;
 }
