@@ -1,14 +1,14 @@
 #include <windows.h>
-101 DIALOGEX 0, 0, 360, 250
+101 DIALOGEX 0, 0, 360, 268
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "SRTrack Exporter"
 FONT 9, "Yu Gothic UI"
 BEGIN
-    CONTROL "", 1030, "SysTabControl32", WS_VISIBLE | WS_TABSTOP, 8, 5, 344, 218
-    DEFPUSHBUTTON "エクスポート…", 1020, 252, 228, 100, 14
+    CONTROL "", 1030, "SysTabControl32", WS_VISIBLE | WS_TABSTOP, 8, 5, 344, 236
+    DEFPUSHBUTTON "エクスポート…", 1020, 252, 246, 100, 14
 END
 
-103 DIALOGEX 0, 0, 336, 180
+103 DIALOGEX 0, 0, 336, 198
 STYLE WS_CHILD | DS_CONTROL
 FONT 9, "Yu Gothic UI"
 BEGIN
@@ -29,7 +29,7 @@ BEGIN
     AUTOCHECKBOX "セリフ準備（PSDToolkit）", 1014, 190, 146, 130, 12
 END
 
-104 DIALOGEX 0, 0, 336, 180
+104 DIALOGEX 0, 0, 336, 198
 STYLE WS_CHILD | DS_CONTROL
 FONT 9, "Yu Gothic UI"
 BEGIN
@@ -39,7 +39,7 @@ BEGIN
     LTEXT "ルビ・絵文字以外の制御文字、スクリプトなどは削除されます。", 1046, 17, 30, 295, 10
     AUTOCHECKBOX "待機・クリアを反映", 1025, 17, 46, 145, 12
     LTEXT "待機時間・表示速度・文字数から各テキストの表示時間を計算し、クリアのタイミングで字幕を区切ります。", 1050, 17, 60, 295, 12
-    GROUPBOX "時間の整形", 1041, 8, 84, 320, 90
+    GROUPBOX "時間の整形", 1041, 8, 84, 320, 108
     LTEXT "最小字幕時間（秒）", 1042, 17, 96, 92, 12
     EDITTEXT 1016, 112, 93, 56, 14, ES_AUTOHSCROLL
     LTEXT "空白補間時間（秒）", 1049, 178, 96, 90, 12
@@ -51,6 +51,9 @@ BEGIN
     LTEXT "オフセット（秒）", 1038, 17, 148, 90, 12
     EDITTEXT 1002, 112, 145, 56, 14, ES_AUTOHSCROLL
     LTEXT "完成した字幕全体の時刻を移動します。", 1048, 17, 163, 295, 10
+    AUTOCHECKBOX "時刻を指定間隔へ丸める", 1028, 17, 178, 135, 12
+    LTEXT "丸め時間（秒）", 1051, 157, 178, 70, 12
+    EDITTEXT 1029, 232, 175, 56, 14, ES_AUTOHSCROLL
 END
 
 105 DIALOGEX 0, 0, 320, 218

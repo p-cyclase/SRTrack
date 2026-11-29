@@ -106,6 +106,32 @@ int main() {
   auto disabled_gap = fill_short_gaps({{0, 100, "A", 1}, {250, 800, "B", 1}}, 0);
   assert(disabled_gap[0].end == 100);
 
+  // Final time-box rounding does not round edges independently.  Blocks that
+  // fit a box are combined, while a short boundary crossing is placed on the
+  // side where it exists longer (ties stay in the current box).
+  auto boxed = round_timeline_to_time_boxes({{100, 300, "A", 1}, {400, 900, "B", 1},
+                                              {1100, 1400, "C", 1}}, 1000);
+  assert(boxed.size() == 2);
+  assert(boxed[0].start == 0 && boxed[0].end == 1000 && boxed[0].text == "AB");
+  assert(boxed[1].start == 1000 && boxed[1].end == 2000 && boxed[1].text == "C");
+  auto current_side = round_timeline_to_time_boxes({{700, 1300, "A", 1}}, 1000);
+  assert(current_side.size() == 1 && current_side[0].start == 0 && current_side[0].end == 1000);
+  auto next_side = round_timeline_to_time_boxes({{700, 1800, "A", 1}}, 1000);
+  assert(next_side.size() == 1 && next_side[0].start == 1000 && next_side[0].end == 2000);
+  // A long block advances the forward cursor past all of its internal boxes.
+  auto long_box = round_timeline_to_time_boxes({{1200, 9600, "A", 1}, {9800, 11000, "B", 1}}, 1000);
+  assert(long_box.size() == 2);
+  assert(long_box[0].start == 1000 && long_box[0].end == 10000 && long_box[0].text == "A");
+  assert(long_box[1].start == 10000 && long_box[1].end == 11000 && long_box[1].text == "B");
+  auto rounded_long_end = round_timeline_to_time_boxes({{1200, 9400, "A", 1}}, 1000);
+  assert(rounded_long_end.size() == 1 && rounded_long_end[0].start == 1000 && rounded_long_end[0].end == 9000);
+  // Zero preserves the pre-rounding result, and a source boundary never
+  // combines text from two source intervals.
+  auto unboxed = round_timeline_to_time_boxes({{100, 300, "A", 1}}, 0);
+  assert(unboxed.size() == 1 && unboxed[0].start == 100 && unboxed[0].end == 300);
+  auto hard_boundary = round_timeline_to_time_boxes({{100, 400, "A", 1}, {400, 800, "B", 2}}, 1000);
+  assert(hard_boundary.size() == 2 && hard_boundary[0].end == 400 && hard_boundary[1].start == 400);
+
   auto clipped = clip_and_rebase_timeline({{1000, 1000, "Z"}, {1000, 4000, "A"}, {5000, 7000, "B"}},
                                            1000, 6000);
   assert(clipped.size() == 3 && clipped[0].start == 0 && clipped[0].end == 0);

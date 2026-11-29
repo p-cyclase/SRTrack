@@ -618,6 +618,113 @@ inline std::vector<TimedBlock> fill_short_gaps(std::vector<TimedBlock> blocks,
     return blocks;
 }
 
+// Snaps the final timeline to fixed-width time boxes without independently
+// rounding every edge.  A block crossing one box boundary is assigned to the
+// side where it occupies the longer duration; a block crossing more than one
+// boundary becomes one long box.  The caller applies the global offset after
+// this finalization step.
+inline std::vector<TimedBlock> round_timeline_to_time_boxes(
+    std::vector<TimedBlock> blocks, int64_t interval_ms) {
+    if (interval_ms <= 0) return blocks;
+
+    blocks.erase(std::remove_if(blocks.begin(), blocks.end(), [](const TimedBlock& block) {
+        return block.end <= block.start || block.text.empty();
+    }), blocks.end());
+    std::stable_sort(blocks.begin(), blocks.end(), [](const TimedBlock& a, const TimedBlock& b) {
+        return a.start < b.start;
+    });
+
+    auto box_start = [interval_ms](int64_t time) {
+        // The exported, pre-offset timeline is normally non-negative.  Keep
+        // the helper well-defined if a caller supplies an earlier value.
+        const int64_t quotient = time >= 0 ? time / interval_ms
+                                            : -((-time + interval_ms - 1) / interval_ms);
+        return quotient * interval_ms;
+    };
+    auto round_end = [interval_ms](int64_t time) {
+        // Time is non-negative here.  Ties deliberately round toward the
+        // later box, matching ordinary half-up rounding.
+        return ((time + interval_ms / 2) / interval_ms) * interval_ms;
+    };
+
+    std::vector<TimedBlock> output;
+    size_t index = 0;
+    int64_t occupied_until = 0;
+    while (index < blocks.size()) {
+        TimedBlock& first = blocks[index];
+        const int64_t start = box_start(first.start);
+        const int64_t end = start + interval_ms;
+        const int64_t output_start = std::max(start, occupied_until);
+        const size_t continuity = first.continuity;
+        std::string text;
+
+        // A continuity change is a hard boundary.  It may split a time box,
+        // but never lets text from distinct source intervals be combined.
+        bool hard_boundary = false;
+        bool emitted_long_box = false;
+        int64_t hard_end = end;
+        while (index < blocks.size() && blocks[index].start < end) {
+            TimedBlock& block = blocks[index];
+            if (block.continuity != continuity) {
+                hard_boundary = true;
+                hard_end = block.start;
+                break;
+            }
+            if (block.end <= end) {
+                text += block.text;
+                ++index;
+                continue;
+            }
+
+            if (block.end <= end + interval_ms) {
+                const int64_t current_side = end - block.start;
+                const int64_t next_side = block.end - end;
+                if (current_side >= next_side) {
+                    text += block.text;
+                    ++index;
+                } else {
+                    block.start = end;
+                }
+                break;
+            }
+
+            int64_t long_end = round_end(block.end);
+            if (long_end <= end) long_end = end;
+            text += block.text;
+            ++index;
+            while (index < blocks.size() && blocks[index].start < long_end) {
+                TimedBlock& next = blocks[index];
+                if (next.continuity != continuity) {
+                    long_end = next.start;
+                    break;
+                }
+                if (next.end <= long_end) {
+                    text += next.text;
+                    ++index;
+                } else {
+                    next.start = long_end;
+                    break;
+                }
+            }
+            if (!text.empty() && long_end > output_start) {
+                output.push_back({output_start, long_end, std::move(text), continuity});
+                occupied_until = long_end;
+            }
+            emitted_long_box = true;
+            break;
+        }
+
+        if (!emitted_long_box && !text.empty()) {
+            const int64_t output_end = hard_boundary ? hard_end : end;
+            if (output_end > output_start) {
+                output.push_back({output_start, output_end, std::move(text), continuity});
+                occupied_until = output_end;
+            }
+        }
+    }
+    return output;
+}
+
 inline bool parse_offset(const std::wstring& input, int64_t& result) {
     size_t i = 0;
     while (i < input.size() && iswspace(input[i])) ++i;
