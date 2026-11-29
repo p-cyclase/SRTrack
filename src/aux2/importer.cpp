@@ -116,12 +116,11 @@ bool read_file(const wchar_t* path, std::string& output) {
   return ok;
 }
 
-int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* readable) {
-  if (readable) *readable = false;
-  if (!info || info->rate <= 0 || info->scale <= 0) return 1;
+int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* valid) {
+  if (valid) *valid = false;
+  if (!info || info->rate <= 0 || info->scale <= 0) return 0;
   std::string contents;
-  if (!read_file(path, contents)) return 1;
-  if (readable) *readable = true;
+  if (!read_file(path, contents)) return 0;
   int64_t largest_ms = 0;
   size_t pos = 0;
   while ((pos = contents.find("-->", pos)) != std::string::npos) {
@@ -135,8 +134,10 @@ int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* readable
     }
     pos += 3;
   }
+  if (largest_ms <= 0) return 0;
   const int64_t frames = (largest_ms * info->rate + 999 * info->scale) /
                          (1000 * info->scale);
+  if (valid) *valid = true;
   return static_cast<int>((std::max)(int64_t{1}, frames));
 }
 
@@ -152,12 +153,13 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
                    L"SRT ファイルのパスを安全に扱えません。", L"Object を作成しませんでした。");
     return;
   }
-  bool readable = false;
-  const int length = srt_length_frames(file, edit->info, &readable);
-  if (!readable) {
-    add_diagnostic(DiagnosticSeverity::warning, L"Importer", L"IMP-SRT-READ",
-                   L"SRT ファイルを読み込めないため、最小の長さで Object を作成します。",
-                   L"Object を作成して設定を続行しました。");
+  bool valid_timing = false;
+  const int length = srt_length_frames(file, edit->info, &valid_timing);
+  if (!valid_timing) {
+    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-READ",
+                   L"SRT ファイルを読み込めないか、有効な字幕終了時刻を取得できません。",
+                   L"Object を作成しませんでした。");
+    return;
   }
   const wchar_t* effect = importer_settings.fix
       ? L"SRTrackObject(fix)" : L"SRTrackObject";
