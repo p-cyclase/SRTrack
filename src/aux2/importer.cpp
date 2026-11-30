@@ -116,8 +116,8 @@ bool read_file(const wchar_t* path, std::string& output) {
   return ok;
 }
 
-int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* valid) {
-  if (valid) *valid = false;
+int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* has_usable_end) {
+  if (has_usable_end) *has_usable_end = false;
   if (!info || info->rate <= 0 || info->scale <= 0) return 0;
   std::string contents;
   if (!read_file(path, contents)) return 0;
@@ -137,7 +137,14 @@ int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* valid) {
   if (largest_ms <= 0) return 0;
   const int64_t frames = (largest_ms * info->rate + 999 * info->scale) /
                          (1000 * info->scale);
-  if (valid) *valid = true;
+  if (has_usable_end) *has_usable_end = true;
+  return static_cast<int>((std::max)(int64_t{1}, frames));
+}
+
+int one_second_frames(const EDIT_INFO* info) {
+  if (!info || info->rate <= 0 || info->scale <= 0) return 1;
+  const int64_t frames =
+      (static_cast<int64_t>(info->rate) + info->scale - 1) / info->scale;
   return static_cast<int>((std::max)(int64_t{1}, frames));
 }
 
@@ -153,14 +160,9 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
                    L"SRT ファイルのパスを安全に扱えません。", L"Object を作成しませんでした。");
     return;
   }
-  bool valid_timing = false;
-  const int length = srt_length_frames(file, edit->info, &valid_timing);
-  if (!valid_timing) {
-    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-READ",
-                   L"SRT ファイルを読み込めないか、有効な字幕終了時刻を取得できません。",
-                   L"Object を作成しませんでした。");
-    return;
-  }
+  bool has_usable_end = false;
+  int length = srt_length_frames(file, edit->info, &has_usable_end);
+  if (!has_usable_end) length = one_second_frames(edit->info);
   const wchar_t* effect = importer_settings.fix
       ? L"SRTrackObject(fix)" : L"SRTrackObject";
   OBJECT_HANDLE object = edit->create_object(effect, edit->info->layer,
@@ -178,6 +180,14 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
   edit->set_object_item_value(object, effect, L"SRT ファイル", path.c_str());
   edit->set_object_item_value(object, effect, L"全長", "0.000");
   edit->set_object_item_value(object, effect, L"字幕プレビュー", "1");
+  if (!has_usable_end) {
+    add_diagnostic(DiagnosticSeverity::warning, L"Importer",
+                   L"IMP-SRT-DURATION-FALLBACK",
+                   L"SRT の終了時刻を取得できないため、1秒の仮長で Object を作成しました。",
+                   L"Preview または Exporter で内容を確認してください。", effect,
+                   edit->info->layer, edit->info->frame,
+                   edit->info->frame + length - 1);
+  }
   add_diagnostic(DiagnosticSeverity::info, L"Importer", L"IMP-SRT-CREATE",
                  L"SRT 単体ドロップから Object を作成しました。", L"SRTrack で取り込みました。",
                  effect, edit->info->layer, edit->info->frame,
