@@ -2,7 +2,7 @@
 
 この文書は、三種の SRTrack Object がタイムライン上の時刻をどの字幕内容・SRT 元時刻として解釈するかを定める共通仕様である。Exporter と Preview は実装経路が異なっても、ここで定める Object 種別、参照動画の探索、時間変換、有効区間、ループの意味を共有する。
 
-Exporter 固有の候補統合、最小字幕時間、空白補間、出力範囲、オフセットは [04-export.md](04-export.md) に定める。Preview 固有の画面内メッセージ、接頭辞、色、設定は [02-srt-source.md](02-srt-source.md) に定める。Preview は最終出力 SRT の統合結果を表示するものではない。
+Exporter 固有の候補統合、字幕整形閾値、空白補間閾値、出力範囲、オフセットは [04-export.md](04-export.md) に定める。Preview 固有の画面内メッセージ、接頭辞、色、設定は [02-srt-source.md](02-srt-source.md) に定める。Preview は最終出力 SRT の統合結果を表示するものではない。
 
 ## 3.1 用語と共通原則
 
