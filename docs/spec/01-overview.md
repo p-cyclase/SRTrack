@@ -4,60 +4,59 @@
 
 字幕は、視覚や聴覚に困難を抱える人を含め、さまざまな人が動画の情報へアクセスするための重要な経路である。制作者が編集時に確定したテキストは、動画の内容を伝えるための情報そのものであり、字幕として視聴者へ届けられるべきである。
 
-一方で、音声認識による不正確な自動字幕や、その誤りを含んだ翻訳が流通することがある。AviUtl2のタイムラインには制作者が入力した正確なテキストが存在していても、動画の視聴者はそのテキストへ直接アクセスできない。SRTrackは、そのテキストを編集後の動画に対応する字幕として取り出し、視聴者が利用可能にするために存在する。
+一方で、音声認識による不正確な自動字幕や、その誤りを含んだ翻訳が流通することがある。AviUtl2のタイムラインには制作者が入力した正確なテキストが存在していても、動画の視聴者はそのテキストへ直接アクセスできない。SRTrackは、そのテキストを編集後の動画に対応する字幕として取り出し、視聴者が利用できるようにするために存在する。
 
 ## 1.2 目的
 
-SRTrack は、AviUtl2 の編集タイムラインにあるテキスト情報と外部 SRT を扱い、編集結果に対応する SRT 字幕を出力するツールキットである。
+SRTrackは、AviUtl2の編集タイムラインにあるテキスト情報と外部SRTを扱い、編集結果に対応するSRT字幕を出力するツールキットである。
 
-主な目的は、テキスト系 Object から字幕を出力することと、動画と対応する SRT をタイムラインへ置いた後に、動画の結合・切り抜き・分割・固定速度変更などの編集結果に対応する字幕を再出力することである。
+主な目的は、テキスト系Objectから字幕を出力することと、動画と対応するSRTをタイムラインへ置いた後に、動画の結合・切り抜き・分割・固定速度変更などの編集結果に対応する字幕を再出力することである。
 
 ## 1.3 利用パターン
 
 ### Exporterを使う
 
-標準テキスト、PSDToolKit のセリフ準備、三種の SRTrack Object を対象に、シーン全体または選択フレーム範囲から SRT を出力する。外部 SRT や Importer を使わず、既存プロジェクトのテキスト情報だけを出力する用途も含む。
+標準テキスト、PSDToolKitのセリフ準備、三種のSRTrack Objectを対象に、シーン全体または選択フレーム範囲からSRTを出力する。外部SRTやImporterを使わず、既存プロジェクトのテキスト情報だけを出力する用途も含む。
 
 ### 動画とSRTを対応付けて編集する
 
-動画と同名の SRT がある場合、Importer を使って動画と `SRTrack Object` を配置する。以後、動画 Object の位置、再生開始位置、固定再生速度を参照して、対応する外部 SRT の時刻をタイムラインへ変換する。動画を結合・切り抜き・分割した後も、Exporter で編集結果に対応する SRT を出力できる。
+動画と同名のSRTがある場合、Importerを使って動画と`SRTrack Object`を配置する。以後、動画Objectの位置、再生開始位置、固定再生速度を参照して、対応する外部SRTの時刻をタイムラインへ変換する。動画を結合・切り抜き・分割した後も、Exporterで編集結果に対応するSRTを出力できる。
 
 ### 補助的な字幕を扱う
 
-`SRTrack Object (fix)` は動画を参照せず、自身の再生設定で外部 SRT を時間変換する。`SRTrack Object (txt)` は自由入力した本文を Object 範囲の字幕として扱う。
+`SRTrack Object (fix)`は動画を参照せず、自身の再生設定で外部SRTを時間変換する。`SRTrack Object (txt)`は自由入力した本文をObject範囲の字幕として扱う。
 
-Importer の配置経路、SRT 単体取込、設定の反映時期は [06-importer.md](06-importer.md) と [08-settings.md](08-settings.md) に従う。字幕候補の統合と出力順序は [04-export.md](04-export.md) に従う。
+Importerの配置経路、SRT単体取込、設定の反映時期は[06-importer.md](06-importer.md)と[08-settings.md](08-settings.md)に従う。字幕候補の統合と出力順序は[04-export.md](04-export.md)に従う。
 
 ## 1.4 構成
 
 | 要素 | 責務 | 状態 |
 | --- | --- | --- |
-| Exporter | テキスト、外部字幕準備 Object、SRTrack Object を統合して SRT を保存 | 初期版完成。標準テキスト、セリフ準備、三種の SRTrack Objectに対応。細部は今後のバグフィクス・互換性確認で扱う |
-| Importer | 動画＋同名 SRT の組取込と SRT 単体取込を支援する | 初期版完成。設定で二つの入口を個別に停止できる |
-| SRTrack Object | 自身よりLayer 1側で最も近い動画（上側の直前動画Object）を参照して SRT を時間変換する主用途の Object | 初期版完成。Objectプロパティ・Importer配置は維持 |
-| SRTrack Object (fix) | 自身の再生設定で SRT を時間変換する補助的な Object | 初期版完成。PreviewとExporter の対象 |
-| SRTrack Object (txt) | 自由入力テキストを Object 範囲の字幕として扱う補助的な Object | 初期版完成。Preview と Exporter の対象 |
-| Preview モジュール | 編集画面専用の字幕・診断表示 | 初期版完成。v0.1.1 で動画中間点ごとの時間変換、v0.1.2 で設定パネルから切り替える診断表示に対応 |
+| Exporter | テキスト、外部字幕準備Object、SRTrack Objectを統合してSRTを保存 | 初期版完成。標準テキスト、セリフ準備、三種のSRTrack Objectに対応。細部は今後のバグフィクス・互換性確認で扱う |
+| Importer | 動画＋同名SRTの組取込とSRT単体取込を支援する | 初期版完成。設定パネルから二つの機能を個別にオンオフ可能 |
+| SRTrack Object | 自身よりLayer 1側で最も近い動画（上側の直前動画Object）を参照してSRTを時間変換する主用途のObject | 初期版完成。PreviewとExporterの対象 |
+| SRTrack Object (fix) | 自身の再生設定でSRTを時間変換する補助的なObject | 初期版完成。PreviewとExporterの対象 |
+| SRTrack Object (txt) | 自由入力テキストをObject範囲の字幕として扱う補助的なObject | 初期版完成。PreviewとExporterの対象 |
+| Preview モジュール | 編集画面専用の字幕・診断表示 | 初期版完成。オンオフ可能。v0.1.1 で動画中間点ごとの時間変換、v0.1.2 で設定パネルから切り替える診断表示に対応 |
 | SRTrack 設定 | Importer の有効状態、Preview の全体・診断表示、共通診断ログを利用者単位で管理 | 2タブUI、Preview 全体・診断表示、Importer・診断ログを実装。取込設定は再起動後に適用 |
 
-Monitor は旧構成の初期実装であり、採用しない。詳細は [07-monitor.md](07-monitor.md) を参照する。
+Monitorは旧構成の初期実装であり、採用しない。詳細は[07-monitor.md](07-monitor.md)を参照する。
 
 ## 1.5 対象範囲と主な制約
 
-SRTrackは、正しく取得・解析できた本文を、確実に字幕として出力することを最優先する。また、SRTrack は、文字情報をメインとするスローテンポな動画の、分割・切り抜き・結合を主に想定するものとする。
-よって、時刻の正確性を完全には保証しない方針を採用する。
+SRTrackは、正しく取得・解析できた本文を、確実に字幕として出力することを最優先する。文字情報を主とするスローテンポな動画の分割・切り抜き・結合を主に想定し、時刻の正確性を完全には保証しない方針を採用する。
 
-逆再生、複雑な時間制御などの極端な条件では、動画出力と字幕時刻の一致を保証しない。時刻が同一であること、表示時間が短いこと、整形処理が複雑であることなどを理由にテキストを失わせない。
+逆再生、複雑な時間制御などの極端な条件では、動画の編集結果と字幕時刻の一致を保証しない。時刻が同一であること、表示時間が短いこと、整形処理が複雑であることなどを理由にテキストを失わせない。
 時刻を完全に再現できない場合は、近似・診断・明示された制約で状況を示す。
 
-一方で、理念的には実装すべきであるが技術的理由で実装を保留・見送りしている機能も存在する。Luaスクリプトにより出力されるテキストなどがその例である。
+一方で、理念上は実装すべきでも、技術的理由から実装を保留・見送りしている機能がある。Luaスクリプトで生成されるテキストなどがその例である。
 
-時間変換の詳細は [03-timing.md](03-timing.md)、テキストの時間に関係する制御文字と字幕出力の扱いは [04-export.md](04-export.md) に従う。
+時間変換の詳細は[03-timing.md](03-timing.md)、テキストの時間に関係する制御文字と字幕出力の扱いは[04-export.md](04-export.md)に従う。
 
 ## 1.6 検証と回帰テスト
 
 SRTrackでは、本文を失わせず、編集結果に対応する字幕を出力し続けることが重要である。AviUtl2上のObject配置、時間変換、外部プラグインとの連携は、ビルドや単体テストだけでは確認できない。そのため、同じ素材と配置でPreview、Exporter、診断の結果を繰り返し観察できる手動回帰テストを維持する。
 
-`tests/manual/SRTrack-Regression.aup2` は、Preview と Exporter の代表的な正常系を確認する。`tests/diagnostics/SRTrack-Diagnostics.aup2` は、出力を継続できるエラー・警告・情報診断を確認する。Importerのドロップ操作はこれらのプロジェクトに含めず、空シーンで別途確認する。
+`tests/manual/SRTrack-Regression.aup2`は、PreviewとExporterの代表的な正常系を確認する。`tests/diagnostics/SRTrack-Diagnostics.aup2`は、出力を継続できるエラー・警告・情報診断を確認する。Importerのドロップ操作はこれらのプロジェクトに含めず、空シーンで別途確認する。
 
-常設診断の設計方針、テストプロジェクトの配置・fixture管理・具体的な観察手順は、それぞれ [05-errors-and-validation.md](05-errors-and-validation.md)、[09-manual-regression-test.md](09-manual-regression-test.md)、[10-diagnostic-regression-test.md](10-diagnostic-regression-test.md) に従う。
+常設診断の設計方針、テストプロジェクトの配置・fixture管理・具体的な観察手順は、それぞれ[05-errors-and-validation.md](05-errors-and-validation.md)、[09-manual-regression-test.md](09-manual-regression-test.md)、[10-diagnostic-regression-test.md](10-diagnostic-regression-test.md)に従う。
