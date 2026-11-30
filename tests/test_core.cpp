@@ -156,11 +156,26 @@ int main() {
   auto exact_boundary = round_timeline_to_time_boxes({{0, 1000, "A"}, {1000, 2000, "B"}}, 1000);
   assert(exact_boundary.size() == 2 && exact_boundary[0].text == "A" && exact_boundary[1].text == "B");
 
-  auto clipped = clip_and_rebase_timeline({{1000, 1000, "Z"}, {1000, 4000, "A"}, {5000, 7000, "B"}},
-                                           1000, 6000);
+  auto clipped = clip_and_rebase_sources({{1000, 1000, "Z", 0, 0}, {1000, 4000, "A", 0, 1},
+                                          {5000, 7000, "B", 0, 2}, {0, 1000, "outside", 0, 3}},
+                                         1000, 6000);
   assert(clipped.size() == 3 && clipped[0].start == 0 && clipped[0].end == 0);
   assert(clipped[1].start == 0 && clipped[1].end == 3000);
   assert(clipped[2].start == 4000 && clipped[2].end == 5000);
+
+  // Frame selection is applied before candidates interrupt one another:
+  // overlapping A/B/C are all retained and rebased, while D only touching
+  // the range start is excluded rather than converted into a point caption.
+  auto selected_sources = clip_and_rebase_sources({
+      {0, 5000, "A", 0, 0}, {1500, 4000, "B", 1, 1},
+      {2800, 3800, "C", 2, 2}, {1000, 3000, "D", 3, 3}}, 3300, 5000);
+  assert(selected_sources.size() == 3);
+  assert(selected_sources[0].start == 0 && selected_sources[0].end == 1700);
+  assert(selected_sources[1].start == 0 && selected_sources[1].end == 700);
+  assert(selected_sources[2].start == 0 && selected_sources[2].end == 500);
+  auto selected_timeline = integrate_timeline(selected_sources);
+  assert(selected_timeline.size() == 3 && selected_timeline[0].end == 0 &&
+         selected_timeline[1].end == 0 && selected_timeline[2].text == "C");
 
   size_t omitted = 0;
   auto shifted = shift_timeline({{0, 1000, "A"}}, -500, &omitted);

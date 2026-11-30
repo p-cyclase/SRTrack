@@ -562,19 +562,33 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
     return output;
 }
 
-inline std::vector<TimedBlock> clip_and_rebase_timeline(
-    const std::vector<TimedBlock>& blocks, int64_t range_start, int64_t range_end) {
-    std::vector<TimedBlock> out;
+inline std::vector<SourceTimedCaption> clip_and_rebase_sources(
+    const std::vector<SourceTimedCaption>& captions, int64_t range_start, int64_t range_end) {
+    std::vector<SourceTimedCaption> out;
     if (range_end <= range_start) return out;
-    for (const auto& block : blocks) {
-        if (block.end == block.start) {
-            if (block.start >= range_start && block.start < range_end)
-                out.push_back({block.start - range_start, block.end - range_start, block.text});
+    for (const auto& caption : captions) {
+        // A pre-existing point candidate belongs to the half-open selection
+        // range when its timestamp is inside it.  Do not confuse it with a
+        // positive-duration candidate that merely touches a range boundary.
+        if (caption.end == caption.start) {
+            if (caption.start >= range_start && caption.start < range_end) {
+                auto rebased = caption;
+                rebased.start -= range_start;
+                rebased.end -= range_start;
+                out.push_back(std::move(rebased));
+            }
             continue;
         }
-        const int64_t start = std::max(block.start, range_start);
-        const int64_t end = std::min(block.end, range_end);
-        if (end > start) out.push_back({start - range_start, end - range_start, block.text});
+        const int64_t start = std::max(caption.start, range_start);
+        const int64_t end = std::min(caption.end, range_end);
+        // Positive-duration candidates must have positive overlap.  A source
+        // ending at range_start or beginning at range_end is outside.
+        if (end > start) {
+            auto rebased = caption;
+            rebased.start = start - range_start;
+            rebased.end = end - range_start;
+            out.push_back(std::move(rebased));
+        }
     }
     return out;
 }
