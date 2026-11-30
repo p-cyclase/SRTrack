@@ -82,6 +82,9 @@ int main() {
   auto unresolved_zero = merge_timed_blocks({{0, 0, "Z"}}, 0);
   assert(unresolved_zero.size() == 1 && unresolved_zero[0].start == 0 &&
          unresolved_zero[0].end == 0 && unresolved_zero[0].text == "Z");
+  const auto zero_srt = render_srt(unresolved_zero);
+  assert(zero_srt.find("00:00:00,000 --> 00:00:00,000") != std::string::npos &&
+         zero_srt.find("Z") != std::string::npos);
   size_t zero_omitted = 0;
   auto shifted_zero = shift_timeline(unresolved_zero, 0, &zero_omitted);
   assert(zero_omitted == 0 && shifted_zero.size() == 1 && shifted_zero[0].text == "Z");

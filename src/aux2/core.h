@@ -603,8 +603,9 @@ inline std::vector<TimedBlock> merge_timed_blocks(const std::vector<TimedBlock>&
         while (block.end - block.start <= minimum_duration_ms) {
             const int64_t required_end = block.start + minimum_duration_ms;
             if (i == raw.size() || raw[i].start > required_end) {
-                // Keep an independent short caption when it can reach the
-                // minimum duration before the next caption starts.
+                // Extend independently only when the required end is strictly
+                // before the next caption. At an exact boundary, concatenate
+                // so equal-time candidates are resolved in text order.
                 block.end = required_end;
                 break;
             }
