@@ -24,6 +24,8 @@ SRTrack は AviUtl ExEdit2 上の字幕ソースを統合し、編集後のタ�
 | [10-diagnostic-regression-test.md](10-diagnostic-regression-test.md) | Exporter 診断用の手動回帰テストプロジェクト計画 |
 | [11-release-and-community.md](11-release-and-community.md) | GitHub Release、配布物、不具合報告と貢献 |
 
+未解決の不具合、実機確認待ち、将来対応は、正規仕様とは分けて[課題台帳](../issue-register.md)で管理する。
+
 ## 実装状態
 
 現行実装は、三種の Object、Monitor 廃止、上側にある最も近い動画 Object を参照する Preview、動画＋同名 SRT の組取込、SRT 単体取込、標準テキスト・セリフ準備・三種の SRTrack Object を扱う Exporter を含む。Object／Preview、Importer、Exporter のすべてを初期版完成とし、SRTrack の実装初期版も完成とする。非動画 Object を間へ置いた上側参照は Preview／Exporter とも実機確認済みである。
