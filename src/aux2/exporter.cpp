@@ -182,7 +182,7 @@ static INT_PTR CALLBACK dialog(HWND h,UINT msg,WPARAM w,LPARAM lParam) {
   std::set<int> nums;int64_t off,minimum,gap,round_interval;
   if(!next.text&&!next.dialogue&&!next.srtrack){MessageBoxW(h,L"対象オブジェクトを1つ以上選んでください。",L"入力エラー",MB_ICONWARNING);return TRUE;}
   if(!next.all&&(!parse_layers(next.numbers,nums)||(nums.empty()&&split_names(next.names).empty()))){MessageBoxW(h,L"レイヤー番号または名前を指定してください。番号の例: 3, 5, 8-10",L"入力エラー",MB_ICONWARNING);return TRUE;}
-  if(!parse_offset(next.offset,off)||!parse_offset(next.minimum_duration,minimum)||!parse_offset(next.minimum_gap,gap)||!parse_offset(next.round_interval,round_interval)||minimum<0||gap<0||round_interval<0){MessageBoxW(h,L"秒数は小数点以下3桁までです。最小字幕時間、空白補間時間、丸め時間は0.000秒以上にしてください。",L"入力エラー",MB_ICONWARNING);return TRUE;}
+  if(!parse_offset(next.offset,off)||!parse_offset(next.minimum_duration,minimum)||!parse_offset(next.minimum_gap,gap)||!parse_offset(next.round_interval,round_interval)||minimum<0||gap<0||round_interval<0){MessageBoxW(h,L"秒数は小数点以下3桁までです。字幕整形閾値、空白補間閾値、丸め時間は0.000秒以上にしてください。",L"入力エラー",MB_ICONWARNING);return TRUE;}
   next.offset=format_seconds(off);next.minimum_duration=format_seconds(minimum);next.minimum_gap=format_seconds(gap);next.round_interval=format_seconds(round_interval);
   settings=next;if(!save_settings())MessageBoxW(h,L"設定を保存できませんでした。今回の出力は続行できます。",L"設定保存",MB_ICONWARNING);EndDialog(h,IDOK);return TRUE;}
  if((msg==WM_COMMAND&&LOWORD(w)==IDCANCEL)||msg==WM_CLOSE){EndDialog(h,IDCANCEL);return TRUE;}return FALSE;
