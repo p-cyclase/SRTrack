@@ -14,6 +14,8 @@ $packageArchive = Join-Path $dist ("SRTrack-v" + $Version + '.au2pkg.zip')
 $required = @(
     'Plugin/SRTrack/SRTrack.aux2',
     'Plugin/SRTrack/SRTrack.lua',
+    'Plugin/SRTrack/SRTrackSrt.lua',
+    'Plugin/SRTrack/SRTrackSrtFix.lua',
     'Script/SRTrack/SRTrack.mod2',
     'Script/SRTrack/SRTrackObject.obj2',
     'Script/SRTrack/SRTrackObject(fix).obj2',

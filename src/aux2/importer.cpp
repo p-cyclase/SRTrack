@@ -17,7 +17,8 @@ namespace {
 using AddHandlerScriptFile = bool(__cdecl*)(LPCWSTR filepath);
 
 HINSTANCE module_instance = nullptr;
-bool registered = false;
+bool video_handler_registered = false;
+bool srt_handler_registered = false;
 constexpr wchar_t registry_key[] = L"Software\\SRTrack";
 
 struct ImporterSettings {
@@ -339,49 +340,68 @@ void open_importer_settings(HWND hwnd, HINSTANCE dll_hinst) {
                   MAKEINTRESOURCEW(102), hwnd, importer_settings_dialog, 0);
 }
 
-bool get_script_path(wchar_t* path, DWORD capacity) {
+bool get_script_path(wchar_t* path, DWORD capacity, const wchar_t* script_name) {
   const DWORD length = GetModuleFileNameW(module_instance, path, capacity);
   if (length == 0 || length >= capacity) return false;
   wchar_t* slash = wcsrchr(path, L'\\');
   if (!slash) return false;
-  constexpr wchar_t script_name[] = L"SRTrack.lua";
   const size_t directory_length = static_cast<size_t>(slash - path + 1);
-  if (directory_length + _countof(script_name) > capacity) return false;
-  memcpy(path + directory_length, script_name, sizeof(script_name));
+  const size_t script_length = wcslen(script_name);
+  if (directory_length + script_length + 1 > capacity) return false;
+  memcpy(path + directory_length, script_name, (script_length + 1) * sizeof(wchar_t));
   return true;
 }
 
-void register_handler_script() {
-  if (registered) return;
+bool register_handler_script(const wchar_t* script_name, bool& registered,
+                             const wchar_t* success_code, const wchar_t* failure_code,
+                             const wchar_t* success_message, const wchar_t* failure_message,
+                             const wchar_t* success_result, const wchar_t* failure_result) {
+  if (registered) return true;
   const HMODULE gcmz = GetModuleHandleW(L"GCMZDrops.aux2");
   if (!gcmz) {
-    add_diagnostic(DiagnosticSeverity::warning, L"Importer", L"IMP-HANDLER-UNAVAILABLE",
-                   L"GCMZDrops2 を取得できないため、動画ペア取込を登録できません。",
-                   L"通常の動画ドロップへ委ねます。");
-    return;
+    add_diagnostic(DiagnosticSeverity::warning, L"Importer", failure_code,
+                   failure_message, failure_result);
+    return false;
   }
   const auto add_handler = reinterpret_cast<AddHandlerScriptFile>(
       GetProcAddress(gcmz, "AddHandlerScriptFile"));
   if (!add_handler) {
-    add_diagnostic(DiagnosticSeverity::warning, L"Importer", L"IMP-HANDLER-API",
-                   L"GCMZDrops2 の公開ハンドラー API を取得できません。",
-                   L"通常の動画ドロップへ委ねます。");
-    return;
+    add_diagnostic(DiagnosticSeverity::warning, L"Importer", failure_code,
+                   L"GCMZDrops2 の公開ハンドラー API を取得できません。", failure_result);
+    return false;
   }
   wchar_t script_path[32768];
-  if (!get_script_path(script_path, _countof(script_path))) {
-    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-HANDLER-PATH",
-                   L"動画ペア取込用スクリプトの場所を取得できません。",
-                   L"通常の動画ドロップへ委ねます。");
-    return;
+  if (!get_script_path(script_path, _countof(script_path), script_name)) {
+    add_diagnostic(DiagnosticSeverity::error, L"Importer", failure_code,
+                   L"GCMZDrops2 用スクリプトの場所を取得できません。", failure_result);
+    return false;
   }
   registered = add_handler(script_path);
   add_diagnostic(registered ? DiagnosticSeverity::info : DiagnosticSeverity::warning,
-                 L"Importer", registered ? L"IMP-HANDLER-REGISTERED" : L"IMP-HANDLER-REGISTER",
-                 registered ? L"動画ペア取込ハンドラーを登録しました。"
-                            : L"動画ペア取込ハンドラーを登録できません。",
-                 registered ? L"次回以降の動画ドロップで利用します。"
-                            : L"通常の動画ドロップへ委ねます。");
+                 L"Importer", registered ? success_code : failure_code,
+                 registered ? success_message : failure_message,
+                 registered ? success_result : failure_result);
+  return registered;
+}
+
+void register_video_handler_script() {
+  register_handler_script(L"SRTrack.lua", video_handler_registered,
+                          L"IMP-HANDLER-REGISTERED", L"IMP-HANDLER-REGISTER",
+                          L"動画ペア取込ハンドラーを登録しました。",
+                          L"動画ペア取込ハンドラーを登録できません。",
+                          L"次回以降の動画ドロップで利用します。",
+                          L"通常の動画ドロップへ委ねます。");
+}
+
+void register_srt_handler_script() {
+  const wchar_t* script_name = importer_settings.fix ? L"SRTrackSrtFix.lua"
+                                                       : L"SRTrackSrt.lua";
+  register_handler_script(script_name, srt_handler_registered,
+                          L"IMP-SRT-HANDLER-REGISTERED", L"IMP-SRT-HANDLER-REGISTER",
+                          L"SRT 単体取込ハンドラーを登録しました。",
+                          L"SRT 単体取込ハンドラーを登録できません。",
+                          L"終了時刻を取得できる SRT は通常ドロップで利用します。",
+                          L"SRT 単体取込は SDK の直接配置へフォールバックします。");
 }
 
 }  // namespace
@@ -392,7 +412,8 @@ void register_importer(HOST_APP_TABLE* host) {
   if (!host) return;
   // Each entrance is registered independently. Disabled entrances do not
   // participate in the host's file-drop dispatch at all.
-  if (importer_settings.video_pair) register_handler_script();
+  if (importer_settings.video_pair) register_video_handler_script();
+  if (importer_settings.srt_drop) register_srt_handler_script();
   if (importer_settings.srt_drop && host->register_file_drop_handler) {
     host->register_file_drop_handler(L"SRTrack SRT", L"SRT 字幕 (*.srt)\0*.srt\0\0",
                                      on_srt_file_drop);

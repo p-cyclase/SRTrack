@@ -18,7 +18,7 @@ Monitor は旧構成の初期実装であり、採用しない。詳細は [07-m
 
 ## 1.2 利用の流れ
 
-動画と同名の SRT がある場合、Importer は同じ時刻の隣接する2レイヤーに、上側（Layer 1 側）へ動画、下側へ SRTrack Object を配置し、両者をグループ化する。動画ペア取込と、終了時刻を取得できるSRT単体取込はGCMZDrops2経由のObjectエイリアスとして通常ドロップへ渡す。SRT単体のエイリアス生成に失敗した場合、またはGCMZDrops2が利用できない場合は、AviUtl2 SDKの直接配置経路へ戻す。
+動画と同名の SRT がある場合、Importer は同じ時刻の隣接する2レイヤーに、上側（Layer 1 側）へ動画、下側へ SRTrack Object を配置し、両者をグループ化する。動画ペア取込とSRT単体取込は、GCMZDrops2を利用できる場合にObjectエイリアスとして通常ドロップへ渡す。SRT単体のエイリアス生成に失敗した場合、またはGCMZDrops2が利用できない場合は、AviUtl2 SDKの直接配置経路へ戻す。
 
 同名 SRT がない場合、または動画と別名の SRT を使う場合は、SRTrack Object の SRT ファイルを手動指定できる。動画と無関係の SRT は SRTrack Object (fix) として配置する。
 

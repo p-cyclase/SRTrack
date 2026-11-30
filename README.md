@@ -55,6 +55,8 @@ Plugin/
   SRTrack/
     SRTrack.aux2
     SRTrack.lua
+    SRTrackSrt.lua
+    SRTrackSrtFix.lua
 Script/
   SRTrack/
     SRTrack.mod2

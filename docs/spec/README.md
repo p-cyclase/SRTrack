@@ -32,7 +32,7 @@ SRTrack の初期版完成は、要求済みの機能を実装し、代表的な
 
 分割・伸縮・速度変更・ループを含む標準動画との完全一致、対応環境・他プラグインとの網羅試験、異常入力、表示上の細部は、今後のバグフィクスと互換性確認として扱う。これらは初期版の未実装項目ではなく、公開後も手動回帰プロジェクトと常設診断を用いて育てる対象である。Object 種別変換など、未実装の将来機能は個別仕様で「将来」と明記する。
 
-再編後の配布物は `SRTrack.aux2`、`SRTrack.lua`、`SRTrackObject.obj2`、`SRTrackObject(fix).obj2`、`SRTrackObject(txt).obj2`、`SRTrack.mod2` の6ファイルとする。`SRTrack.aux2` は Exporter と Importer、`SRTrack.lua` は GCMZDrops2 ハンドラー、三つの Object と共通 Preview モジュールは Script 側に配置する。
+再編後の配布物は `SRTrack.aux2`、`SRTrack.lua`、`SRTrackSrt.lua`、`SRTrackSrtFix.lua`、`SRTrackObject.obj2`、`SRTrackObject(fix).obj2`、`SRTrackObject(txt).obj2`、`SRTrack.mod2` の8ファイルとする。`SRTrack.aux2` は Exporter と Importer、三つのLuaファイルはGCMZDrops2ハンドラー、三つのObjectと共通PreviewモジュールはScript側に配置する。
 
 Object 追加メニューでは `SRTrack` の下に `SRTrack Object`、`SRTrack Object (fix)`、`SRTrack Object (txt)` を表示する。三つの Object は編集用の字幕 Preview に対応する。
 
