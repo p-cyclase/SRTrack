@@ -20,7 +20,7 @@ static HINSTANCE module_handle;
 static EDIT_HANDLE* export_edit_handle;
 struct Settings {
  bool all=true, range_all=true, text=true, dialogue=true, srtrack=true;
- bool keep_ruby=true, keep_emoji=true, reflect_timing=true, upper_layer_first=true, round_timing=false;
+ bool keep_ruby=true, keep_emoji=true, reflect_timing=true, upper_layer_first=true, round_timing=false, offset_enabled=false;
  std::wstring numbers=L"", names=L"", offset=L"0.000", merge_duration=L"1.000", extension_duration=L"1.000", gap_completion=L"1.000", round_interval=L"1.000";
 };
 static Settings settings;
@@ -32,6 +32,10 @@ static std::wstring read_string(HKEY k,const wchar_t* name,const std::wstring& f
  std::vector<wchar_t> b(size/sizeof(wchar_t)+1,0);
  if(RegQueryValueExW(k,name,nullptr,&type,(BYTE*)b.data(),&size)!=ERROR_SUCCESS) return fallback;
  return b.data();
+}
+static bool restore_offset_enabled(const std::wstring& saved_toggle,const std::wstring& saved_offset){
+ if(!saved_toggle.empty())return saved_toggle==L"1";
+ int64_t offset=0;return parse_offset(saved_offset,offset)&&offset!=0;
 }
 static void load_settings() {
  HKEY k; if(RegOpenKeyExW(HKEY_CURRENT_USER,registry_key,0,KEY_QUERY_VALUE,&k)!=ERROR_SUCCESS)return;
@@ -47,6 +51,7 @@ static void load_settings() {
  settings.round_timing=read_string(k,L"round_timing",L"0")==L"1";
  settings.numbers=read_string(k,L"numbers",L"");settings.names=read_string(k,L"names",L"");
  settings.offset=read_string(k,L"offset",L"0.000");
+ settings.offset_enabled=restore_offset_enabled(read_string(k,L"offset_enabled",L""),settings.offset);
  const auto legacy_minimum=read_string(k,L"final_min",L"1.000");
  settings.merge_duration=read_string(k,L"caption_merge_duration",legacy_minimum);
  settings.extension_duration=read_string(k,L"caption_extension_duration",legacy_minimum);
@@ -60,7 +65,7 @@ static bool save_settings() {
  auto put=[&](const wchar_t* n,const std::wstring& v){if(RegSetValueExW(k,n,0,REG_SZ,(const BYTE*)v.c_str(),DWORD((v.size()+1)*sizeof(wchar_t)))!=ERROR_SUCCESS)ok=false;};
  put(L"scope",settings.all?L"all":L"selected");put(L"range",settings.range_all?L"all":L"selected");put(L"text",settings.text?L"1":L"0");put(L"dialogue",settings.dialogue?L"1":L"0");put(L"srtrack",settings.srtrack?L"1":L"0");
  put(L"keep_ruby",settings.keep_ruby?L"1":L"0");put(L"keep_emoji",settings.keep_emoji?L"1":L"0");put(L"reflect_timing",settings.reflect_timing?L"1":L"0");put(L"simultaneous_order",settings.upper_layer_first?L"upper":L"lower");
- put(L"round_timing",settings.round_timing?L"1":L"0");put(L"numbers",settings.numbers);put(L"names",settings.names);put(L"offset",settings.offset);put(L"caption_merge_duration",settings.merge_duration);put(L"caption_extension_duration",settings.extension_duration);put(L"gap_completion_duration",settings.gap_completion);put(L"round_interval",settings.round_interval);
+ put(L"round_timing",settings.round_timing?L"1":L"0");put(L"offset_enabled",settings.offset_enabled?L"1":L"0");put(L"numbers",settings.numbers);put(L"names",settings.names);put(L"offset",settings.offset);put(L"caption_merge_duration",settings.merge_duration);put(L"caption_extension_duration",settings.extension_duration);put(L"gap_completion_duration",settings.gap_completion);put(L"round_interval",settings.round_interval);
  RegCloseKey(k);return ok;
 }
 static bool parse_layers(const std::wstring& input,std::set<int>& layers) {
@@ -175,7 +180,7 @@ static INT_PTR CALLBACK dialog(HWND h,UINT msg,WPARAM w,LPARAM lParam) {
  if(msg==WM_INITDIALOG){
   HWND tabs=GetDlgItem(h,exporter_tab_id);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<LPWSTR>(L"出力対象");SendMessageW(tabs,TCM_FIRST+62,0,reinterpret_cast<LPARAM>(&item));item.pszText=const_cast<LPWSTR>(L"字幕の整形");SendMessageW(tabs,TCM_FIRST+62,1,reinterpret_cast<LPARAM>(&item));
   output_target_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(103),h,exporter_page,0);subtitle_format_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(104),h,exporter_page,0);RECT area{};GetClientRect(tabs,&area);TabCtrl_AdjustRect(tabs,FALSE,&area);MapWindowPoints(tabs,h,reinterpret_cast<POINT*>(&area),2);const int page_width=area.right-area.left,page_height=area.bottom-area.top;SetWindowPos(output_target_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);SetWindowPos(subtitle_format_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);TabCtrl_SetCurSel(tabs,0);show_exporter_tab(h,0);
-  set_checked(h,1010,settings.all);set_checked(h,1011,!settings.all);set_checked(h,1018,settings.range_all);set_checked(h,1019,!settings.range_all);set_checked(h,1013,settings.text);set_checked(h,1014,settings.dialogue);set_checked(h,1017,settings.srtrack);set_checked(h,1021,settings.keep_ruby);set_checked(h,1022,settings.keep_emoji);set_checked(h,1025,settings.reflect_timing);set_checked(h,1023,settings.upper_layer_first);set_checked(h,1024,!settings.upper_layer_first);set_checked(h,1028,settings.round_timing);
+  set_checked(h,1010,settings.all);set_checked(h,1011,!settings.all);set_checked(h,1018,settings.range_all);set_checked(h,1019,!settings.range_all);set_checked(h,1013,settings.text);set_checked(h,1014,settings.dialogue);set_checked(h,1017,settings.srtrack);set_checked(h,1021,settings.keep_ruby);set_checked(h,1022,settings.keep_emoji);set_checked(h,1025,settings.reflect_timing);set_checked(h,1023,settings.upper_layer_first);set_checked(h,1024,!settings.upper_layer_first);set_checked(h,1028,settings.round_timing);set_checked(h,1054,settings.offset_enabled);
   SetWindowTextW(exporter_control(h,1001),settings.numbers.c_str());SetWindowTextW(exporter_control(h,1012),settings.names.c_str());set_seconds_text(h,1002,settings.offset);set_seconds_text(h,1016,settings.merge_duration);set_seconds_text(h,1052,settings.extension_duration);set_seconds_text(h,1027,settings.gap_completion);set_seconds_text(h,1029,settings.round_interval);
   for(const int id:{1016,1052,1027,1029}){const auto previous=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(exporter_control(h,id),GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(seconds_edit_proc)));if(!original_seconds_proc)original_seconds_proc=previous;}
   original_next_proc=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(GetDlgItem(h,1020),GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(next_button_proc)));enable_scope(h);return TRUE;}
@@ -183,7 +188,7 @@ static INT_PTR CALLBACK dialog(HWND h,UINT msg,WPARAM w,LPARAM lParam) {
  if(msg==WM_COMMAND&&(LOWORD(w)==1010||LOWORD(w)==1011)){enable_scope(h);return TRUE;}
  if(msg==WM_COMMAND&&LOWORD(w)==IDOK)return TRUE;
  if(msg==WM_COMMAND&&LOWORD(w)==1020&&HIWORD(w)==BN_CLICKED){Settings next=settings;next.all=is_checked(h,1010);next.range_all=is_checked(h,1018);next.text=is_checked(h,1013);next.dialogue=is_checked(h,1014);
-  next.numbers=get_text(h,1001);next.names=get_text(h,1012);next.offset=get_text(h,1002);next.merge_duration=get_text(h,1016);next.extension_duration=get_text(h,1052);next.gap_completion=get_text(h,1027);next.round_interval=get_text(h,1029);next.srtrack=is_checked(h,1017);next.keep_ruby=is_checked(h,1021);next.keep_emoji=is_checked(h,1022);next.reflect_timing=is_checked(h,1025);next.upper_layer_first=is_checked(h,1023);next.round_timing=is_checked(h,1028);
+  next.numbers=get_text(h,1001);next.names=get_text(h,1012);next.offset=get_text(h,1002);next.merge_duration=get_text(h,1016);next.extension_duration=get_text(h,1052);next.gap_completion=get_text(h,1027);next.round_interval=get_text(h,1029);next.srtrack=is_checked(h,1017);next.keep_ruby=is_checked(h,1021);next.keep_emoji=is_checked(h,1022);next.reflect_timing=is_checked(h,1025);next.upper_layer_first=is_checked(h,1023);next.round_timing=is_checked(h,1028);next.offset_enabled=is_checked(h,1054);
   std::set<int> nums;int64_t off,merge,extension,gap,round_interval;
   if(!next.text&&!next.dialogue&&!next.srtrack){MessageBoxW(h,L"対象オブジェクトを1つ以上選んでください。",L"入力エラー",MB_ICONWARNING);return TRUE;}
   if(!next.all&&(!parse_layers(next.numbers,nums)||(nums.empty()&&split_names(next.names).empty()))){MessageBoxW(h,L"レイヤー番号または名前を指定してください。番号の例: 3, 5, 8-10",L"入力エラー",MB_ICONWARNING);return TRUE;}
@@ -424,7 +429,7 @@ static void export_subtitles(EDIT_SECTION* edit){
   if(sources.empty()){add_diagnostic(DiagnosticSeverity::warning,L"Exporter",L"EXP-CAPTION-EMPTY",L"字幕を取得できませんでした。",L"出力を中止しました。");MessageBoxW(owner,L"字幕を取得できませんでした。対象レイヤーとオブジェクトを確認してください。",L"SRTrack Exporter",MB_ICONWARNING);return;}
  int64_t offset=0,merge_duration=1000,extension_duration=1000,gap_completion=1000,round_interval=1000;parse_offset(settings.offset,offset);parse_offset(settings.merge_duration,merge_duration);parse_offset(settings.extension_duration,extension_duration);parse_offset(settings.gap_completion,gap_completion);parse_offset(settings.round_interval,round_interval);
  if(!settings.range_all){sources=clip_and_rebase_sources(sources,frame_milliseconds(edit->info->select_range_start,edit->info->rate,edit->info->scale),frame_milliseconds(edit->info->select_range_end+1,edit->info->rate,edit->info->scale));if(sources.empty()){add_diagnostic(DiagnosticSeverity::warning,L"Exporter",L"EXP-RANGE-EMPTY",L"選択したフレーム範囲に字幕候補がありません。",L"SRT を保存せず出力を中止しました。");MessageBoxW(owner,L"選択したフレーム範囲に字幕候補がありません。",L"SRTrack Exporter",MB_ICONWARNING);return;}}
- auto blocks=integrate_timeline(sources,settings.upper_layer_first ? SimultaneousOrder::upper_layer_first : SimultaneousOrder::lower_layer_first);blocks=merge_caption_blocks(blocks,merge_duration);blocks=extend_caption_blocks(std::move(blocks),extension_duration);blocks=fill_short_gaps(std::move(blocks),gap_completion);if(settings.round_timing&&round_interval>0)blocks=round_timeline_to_time_boxes(std::move(blocks),round_interval);size_t omitted=0;auto shifted=shift_timeline(blocks,offset,&omitted);const size_t zero_duration_count=static_cast<size_t>(std::count_if(shifted.begin(),shifted.end(),[](const TimedBlock& block){return block.start==block.end;}));auto output=render_srt(shifted);
+ auto blocks=integrate_timeline(sources,settings.upper_layer_first ? SimultaneousOrder::upper_layer_first : SimultaneousOrder::lower_layer_first);blocks=merge_caption_blocks(blocks,merge_duration);blocks=extend_caption_blocks(std::move(blocks),extension_duration);blocks=fill_short_gaps(std::move(blocks),gap_completion);if(settings.round_timing&&round_interval>0)blocks=round_timeline_to_time_boxes(std::move(blocks),round_interval);size_t omitted=0;auto shifted=settings.offset_enabled?shift_timeline(blocks,offset,&omitted):std::move(blocks);const size_t zero_duration_count=static_cast<size_t>(std::count_if(shifted.begin(),shifted.end(),[](const TimedBlock& block){return block.start==block.end;}));auto output=render_srt(shifted);
  if(output.empty()){add_diagnostic(DiagnosticSeverity::warning,L"Exporter",L"EXP-OFFSET-EMPTY",L"オフセット適用後の字幕がありません。",L"出力を中止しました。");MessageBoxW(owner,L"オフセットを適用すると全ての字幕が動画開始前になるため、出力できません。",L"SRTrack Exporter",MB_ICONWARNING);return;}
  wchar_t path[32768]=L"subtitles.srt";std::wstring suggested_path;if(suggested_srt_path(edit,suggested_path)&&suggested_path.size()<std::size(path))wcscpy_s(path,suggested_path.c_str());OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=owner;ofn.lpstrFilter=L"SRT 字幕 (*.srt)\0*.srt\0\0";ofn.lpstrFile=path;ofn.nMaxFile=32768;ofn.lpstrDefExt=L"srt";ofn.Flags=OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
  if(!GetSaveFileNameW(&ofn))return;if(!write_file(path,output)){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-FILE-WRITE",L"SRT ファイルを書き込めません。",L"出力を中止しました。");MessageBoxW(owner,L"ファイルの書き込みに失敗しました。",L"SRTrack Exporter",MB_ICONERROR);return;}if(zero_duration_count>0)export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-ZERO-DURATION",L"開始時刻と終了時刻が同じ字幕があります。",L"本文を保持したまま "+std::to_wstring(zero_duration_count)+L" 件を出力しました。",L"");
