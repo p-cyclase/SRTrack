@@ -14,6 +14,12 @@ SRTrack は、動画追従型を主用途とし、補助用途を含む三つの
 
 動画とのグループ化は、編集操作で上下関係を保ちやすくする補助である。字幕処理の条件はグループ ID ではなく、SRTrack Object より Layer 1 側で最も近い動画である。フィルタなどの非動画 Object は間に置ける。常駐 Monitor による値コピー・ファイル名追従は採用しない。
 
+## Preview実装
+
+Previewは公開Lua APIの`obj.getvalue(layer, effect, item)`を用い、`obj.layer - 1`からLayer 1側を順に探索して、標準`動画ファイル`Objectを参照する。同じレイヤーから再生速度・ループを取得し、`obj.getvalue("layerN.frame_s")`で動画開始フレームを得る。中間点を持つ動画の時刻計算は`SRTrack.mod2`へ委譲し、モジュールは公開SDKのObject区間・トラック値APIを用いる。モジュール呼出しに失敗した場合は単一区間計算へフォールバックする。
+
+Previewの実装上の詳細は[Preview仕様](spec/07-preview.md)、時間変換の意味は[時間変換と動画参照](spec/03-timing.md)を正とする。
+
 ## ビルド
 
 Windows SDK と MSVC の C++ 開発環境を準備し、Visual Studio Developer Command Prompt から次を実行する。

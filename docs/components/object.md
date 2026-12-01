@@ -1,6 +1,6 @@
 # SRTrack Object
 
-> **履歴資料**：これは旧単一 SRTrack Object と Monitor を前提にした実装記録であり、現在の正規仕様ではない。次期仕様は [SRT Object と入力データ](../spec/02-srt-source.md) を正とする。
+> **履歴資料**：これは旧単一 SRTrack Object と Monitor を前提にした実装記録であり、現在の正規仕様ではない。現行仕様は [SRTrack Object](../spec/02-object.md) を正とする。
 
 > Object の実装は `src/object/SRTrackObject.obj2` と `src/object/SRTrackObject(Standalone).obj2`、プレビュー補助モジュールの実装は `src/mod2/module.cpp` に置きます。配布名は `SRTrackObject.obj2`、`SRTrackObject(Standalone).obj2`、`SRTrack.mod2` です。
 

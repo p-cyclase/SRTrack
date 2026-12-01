@@ -13,11 +13,12 @@ SRTrack は AviUtl ExEdit2 上の字幕ソースを統合し、編集後のタ�
 | 文書 | 内容 |
 | --- | --- |
 | [01-overview.md](01-overview.md) | 構成、利用の流れ、対象外 |
-| [02-srt-source.md](02-srt-source.md) | 三種の SRTrack Object と入力データ |
+| [02-object.md](02-object.md) | 三種の SRTrack Object と外部SRT入力 |
 | [03-timing.md](03-timing.md) | SRTrack Object の字幕解釈（時間変換、動画参照、有効区間、ループ） |
 | [04-export.md](04-export.md) | 字幕統合と SRT 出力 |
 | [05-errors-and-validation.md](05-errors-and-validation.md) | エラー、互換性、検証計画 |
 | [06-importer.md](06-importer.md) | Importer の初期配置 |
+| [07-preview.md](07-preview.md) | Preview の表示と診断 |
 | [08-settings.md](08-settings.md) | SRTrack 全体に適用する利用者設定 |
 | [09-manual-regression-test.md](09-manual-regression-test.md) | Preview／Exporter 用の手動回帰テストプロジェクト計画 |
 | [10-diagnostic-regression-test.md](10-diagnostic-regression-test.md) | Exporter 診断用の手動回帰テストプロジェクト計画 |
