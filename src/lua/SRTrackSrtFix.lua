@@ -1,9 +1,9 @@
 -- SRTrack standalone-SRT handler for GCMZDrops2.
 --
 -- This is the SRTrack Object (fix) variant of SRTrackSrt.lua.  Keep the
--- fallback rules identical: missing timestamps use a one-second alias, and
--- only alias creation failures leave the source .srt for SRTrack.aux2's SDK
--- handler.
+-- fallback rules identical: missing timestamps use a one-second alias and a
+-- zero loop period, and only alias creation failures leave the source .srt
+-- for SRTrack.aux2's SDK handler.
 
 local M = {
   name = "SRTrack SRT Importer (fix)",
@@ -68,7 +68,7 @@ local function append_standard_drawing(lines)
   table.insert(lines, "合成モード=通常")
 end
 
-local function write_alias(srt, duration, project)
+local function write_alias(srt, duration, source_duration, project)
   if not project or not project.rate or not project.scale or
       project.rate <= 0 or project.scale <= 0 then
     return nil
@@ -84,7 +84,7 @@ local function write_alias(srt, duration, project)
     "[0.0]",
     "effect.name=" .. standalone_effect,
     "SRT ファイル=" .. escape_alias_value(srt),
-    "全長=0.000",
+    "全長=" .. string.format("%.3f", source_duration),
     "字幕プレビュー=1",
     "[0.1]",
     "effect.name=標準描画",
@@ -110,8 +110,9 @@ function M.drop(files, state)
   if not project then return end
   for index, file in ipairs(files) do
     if extension(file.filepath) == "srt" then
-      local duration = srt_end_seconds(file.filepath) or 1
-      local alias = write_alias(file.filepath, duration, project)
+      local source_duration = srt_end_seconds(file.filepath)
+      local alias = write_alias(file.filepath, source_duration or 1,
+          source_duration or 0, project)
       if alias then
         files[index] = { filepath = alias, mimetype = "", temporary = true }
       end

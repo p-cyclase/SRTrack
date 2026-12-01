@@ -117,8 +117,10 @@ bool read_file(const wchar_t* path, std::string& output) {
   return ok;
 }
 
-int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* has_usable_end) {
+int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* has_usable_end,
+                      int64_t* largest_end_ms) {
   if (has_usable_end) *has_usable_end = false;
+  if (largest_end_ms) *largest_end_ms = 0;
   if (!info || info->rate <= 0 || info->scale <= 0) return 0;
   std::string contents;
   if (!read_file(path, contents)) return 0;
@@ -136,10 +138,19 @@ int srt_length_frames(const wchar_t* path, const EDIT_INFO* info, bool* has_usab
     pos += 3;
   }
   if (largest_ms <= 0) return 0;
+  if (largest_end_ms) *largest_end_ms = largest_ms;
   const int64_t frames = (largest_ms * info->rate + 999 * info->scale) /
                          (1000 * info->scale);
   if (has_usable_end) *has_usable_end = true;
   return static_cast<int>((std::max)(int64_t{1}, frames));
+}
+
+std::string format_srt_duration(int64_t duration_ms) {
+  char value[32]{};
+  std::snprintf(value, sizeof(value), "%lld.%03lld",
+                static_cast<long long>(duration_ms / 1000),
+                static_cast<long long>(duration_ms % 1000));
+  return value;
 }
 
 int one_second_frames(const EDIT_INFO* info) {
@@ -162,7 +173,8 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
     return;
   }
   bool has_usable_end = false;
-  int length = srt_length_frames(file, edit->info, &has_usable_end);
+  int64_t largest_end_ms = 0;
+  int length = srt_length_frames(file, edit->info, &has_usable_end, &largest_end_ms);
   if (!has_usable_end) length = one_second_frames(edit->info);
   const wchar_t* effect = importer_settings.fix
       ? L"SRTrackObject(fix)" : L"SRTrackObject";
@@ -179,7 +191,9 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
   // group structure to reproduce.  It is the same Object a user can insert
   // from AviUtl2's Object menu, with only its initial values supplied here.
   edit->set_object_item_value(object, effect, L"SRT ファイル", path.c_str());
-  edit->set_object_item_value(object, effect, L"全長", "0.000");
+  const std::string source_duration = has_usable_end
+      ? format_srt_duration(largest_end_ms) : "0.000";
+  edit->set_object_item_value(object, effect, L"全長", source_duration.c_str());
   edit->set_object_item_value(object, effect, L"字幕プレビュー", "1");
   if (!has_usable_end) {
     add_diagnostic(DiagnosticSeverity::warning, L"Importer",
