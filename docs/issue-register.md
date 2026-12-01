@@ -53,6 +53,14 @@
 - 未確定点: なし。
 - 次の判断または確認: 実装動作を変えず、登録ログの結果文を現仕様へ合わせる。
 
+### PRE-ORDER-001 時刻順でない外部SRTの通常Object Preview
+
+- 状態: 実装待ち
+- 関連仕様: [04-external-srt.md](spec/04-external-srt.md)、[07-preview.md](spec/07-preview.md)、[10-manual-regression-test.md](spec/10-manual-regression-test.md)
+- 確認済みの事実: 外部SRTは時刻順でない字幕ブロックも解析順のまま保持する。`SRTrack Object`のPreviewは、現在時刻より開始時刻が後の字幕に達すると以降の字幕を確認しない。一方、`SRTrack Object (fix)`のPreviewは全字幕を確認する。このため時刻順でないSRTでは、通常Objectだけが後続の有効字幕を表示しない可能性がある。
+- 未確定点: なし。
+- 次の判断または確認: 通常ObjectのPreviewも全字幕を確認するよう、早期終了を除去する。時刻順のSRTで既存の表示結果が変わらないこと、時刻順でないSRTで後続の有効字幕を表示することをビルド・実機で確認する。
+
 ## 将来課題
 
 ### OBJ-DURATION-001 `全長`の`ループ周期`への改称
