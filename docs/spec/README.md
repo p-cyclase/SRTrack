@@ -14,16 +14,16 @@ SRTrack は AviUtl ExEdit2 上の字幕ソースを統合し、編集後のタ�
 | --- | --- |
 | [01-overview.md](01-overview.md) | 構成、利用の流れ、対象外 |
 | [02-object.md](02-object.md) | 三種の SRTrack Object |
-| [12-external-srt.md](12-external-srt.md) | 外部SRTの共通解釈 |
 | [03-timing.md](03-timing.md) | SRTrack Object の字幕解釈（時間変換、動画参照、有効区間、ループ） |
-| [04-export.md](04-export.md) | 字幕統合と SRT 出力 |
-| [05-errors-and-validation.md](05-errors-and-validation.md) | エラー、互換性、検証計画 |
+| [04-external-srt.md](04-external-srt.md) | 外部SRTの共通解釈 |
+| [05-export.md](05-export.md) | 字幕統合と SRT 出力 |
 | [06-importer.md](06-importer.md) | Importer の初期配置 |
 | [07-preview.md](07-preview.md) | Preview の表示と診断 |
 | [08-settings.md](08-settings.md) | SRTrack 全体に適用する利用者設定 |
-| [09-manual-regression-test.md](09-manual-regression-test.md) | Preview／Exporter 用の手動回帰テストプロジェクト計画 |
-| [10-diagnostic-regression-test.md](10-diagnostic-regression-test.md) | Exporter 診断用の手動回帰テストプロジェクト計画 |
-| [11-release-and-community.md](11-release-and-community.md) | GitHub Release、配布物、不具合報告と貢献 |
+| [09-errors-and-validation.md](09-errors-and-validation.md) | エラー、互換性、検証計画 |
+| [10-manual-regression-test.md](10-manual-regression-test.md) | Preview／Exporter 用の手動回帰テストプロジェクト計画 |
+| [11-diagnostic-regression-test.md](11-diagnostic-regression-test.md) | Exporter 診断用の手動回帰テストプロジェクト計画 |
+| [12-release-and-community.md](12-release-and-community.md) | GitHub Release、配布物、不具合報告と貢献 |
 
 未解決の不具合、実機確認待ち、将来対応は、正規仕様とは分けて[課題台帳](../issue-register.md)で管理する。
 

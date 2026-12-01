@@ -1,6 +1,6 @@
 # 2. SRTrack Object
 
-この文書は、三種のSRTrack Objectの役割、保持する値、Object範囲の意味を定める。時間変換、有効区間、参照動画の探索、ループの共通規則は[03-timing.md](03-timing.md)に、外部SRTの共通解釈は[12-external-srt.md](12-external-srt.md)に、Previewの表示・診断は[07-preview.md](07-preview.md)に定める。
+この文書は、三種のSRTrack Objectの役割、保持する値、Object範囲の意味を定める。時間変換、有効区間、参照動画の探索、ループの共通規則は[03-timing.md](03-timing.md)に、外部SRTの共通解釈は[04-external-srt.md](04-external-srt.md)に、Previewの表示・診断は[07-preview.md](07-preview.md)に定める。
 
 ## 2.1 Object種別
 
@@ -37,7 +37,7 @@ SRTrack Object (fix)は動画オブジェクトを参照しない独立したObj
 
 動画を伴わないSRTをタイムライン上で扱う場合や、動画の再生設定と独立して字幕の時刻を指定したい場合に使う。Importerは、SRTファイル単体を読み込む際の作成先としても選択肢にする。
 
-時間変換、有効区間、ループ再生、`全長 D`、SRTの最終字幕以降の扱いは[03-timing.mdの3.3](03-timing.md#33-srtrack-object-fix)に従う。Exporterでの対象設定と字幕候補化は[04-export.md](04-export.md)に、Previewの表示と診断は[07-preview.md](07-preview.md)に従う。
+時間変換、有効区間、ループ再生、`全長 D`、SRTの最終字幕以降の扱いは[03-timing.mdの3.3](03-timing.md#33-srtrack-object-fix)に従う。Exporterでの対象設定と字幕候補化は[05-export.md](05-export.md)に、Previewの表示と診断は[07-preview.md](07-preview.md)に従う。
 
 ## 2.4 SRTrack Object (txt)
 

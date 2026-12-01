@@ -24,7 +24,7 @@
 ### EXP-ROUND-001 出力時刻クオンタイズの完成と実機確認
 
 - 状態: 確認待ち
-- 関連仕様: [04-export.md](spec/04-export.md)、[09-manual-regression-test.md](spec/09-manual-regression-test.md)
+- 関連仕様: [05-export.md](spec/05-export.md)、[10-manual-regression-test.md](spec/10-manual-regression-test.md)
 - 確認済みの事実: 出力時刻クオンタイズの実装と回帰ケースは存在する。クオンタイズ `0.000` はクオンタイズなしとして扱う仕様である。
 - 未確定点: 1秒などの実用的なクオンタイズ間隔で、境界またぎ・長い字幕・同時開始を含む実機出力が仕様どおりであるか。
 - 次の判断または確認: E20、E21と、クオンタイズ前後の識別本文の欠落・重複の有無を実機出力SRTで確認する。結果が仕様と異なる場合は、再現SRTと診断情報を添えて調査中へ戻す。
@@ -32,7 +32,7 @@
 ### EXP-TEXT-001 本文保持と長さ0字幕の整形
 
 - 状態: 確認待ち
-- 関連仕様: [04-export.md](spec/04-export.md)、[05-errors-and-validation.md](spec/05-errors-and-validation.md)
+- 関連仕様: [05-export.md](spec/05-export.md)、[09-errors-and-validation.md](spec/09-errors-and-validation.md)
 - 確認済みの事実: 正常に取得・解析できた非空白本文は、時刻が同一または長さ0であることだけを理由に除外しない方針である。最終結果に長さ0字幕が残る場合は、本文を保持して出力し、`EXP-ZERO-DURATION` を記録する。
 - 未確定点: 同時開始、字幕結合時間・字幕延長時間・空白補完時間がいずれも `0.000`、出力時刻クオンタイズを組み合わせた実機出力が、すべての識別本文を保持するか。
 - 次の判断または確認: E2、E14、E19、E20、E22、E23の出力SRTを読み、本文の欠落・重複・順序を確認する。

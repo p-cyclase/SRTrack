@@ -1,6 +1,6 @@
 # 7. Preview
 
-Previewは、編集画面で現在のObjectが参照する字幕を確認するための補助表示である。最終SRTの統合結果や動画内テロップを再現するものではなく、動画書き出し中には描画しない。時間変換と参照動画の探索は[03-timing.md](03-timing.md)に、外部SRTの共通解釈は[12-external-srt.md](12-external-srt.md)に従う。
+Previewは、編集画面で現在のObjectが参照する字幕を確認するための補助表示である。最終SRTの統合結果や動画内テロップを再現するものではなく、動画書き出し中には描画しない。時間変換と参照動画の探索は[03-timing.md](03-timing.md)に、外部SRTの共通解釈は[04-external-srt.md](04-external-srt.md)に従う。
 
 ## 7.1 表示条件
 

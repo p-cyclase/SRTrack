@@ -53,7 +53,7 @@ Object長は、時刻行から取得できる最大終了時刻を利用する�
 
 GCMZDrops2を利用できない場合、または一時エイリアスの生成・書込みに失敗した場合はSDK経路へフォールバックし、同じく1秒の仮長を使う。このSDK経路では、`IMP-SRT-DURATION-FALLBACK`の警告を共通診断ログへ記録する。警告には仮長で配置したことと、PreviewまたはExporterで内容を確認することだけを記録し、パスやSRT本文は含めない。
 
-Importerは、ドロップされたファイルへの安全な参照を持つObjectを配置する役割に徹する。外部SRTの共通解釈は[12-external-srt.md](12-external-srt.md)に従うが、Importerは時刻行・本文の読込や解析の成否を取込可否に用いない。画面内表示と出力時の診断は、実際に内容を利用するPreview／Exporterが担う。元のSRTファイルは変更しない。
+Importerは、ドロップされたファイルへの安全な参照を持つObjectを配置する役割に徹する。外部SRTの共通解釈は[04-external-srt.md](04-external-srt.md)に従うが、Importerは時刻行・本文の読込や解析の成否を取込可否に用いない。画面内表示と出力時の診断は、実際に内容を利用するPreview／Exporterが担う。元のSRTファイルは変更しない。
 
 この初期実装は、動画とグループ化せず、`全長 D` を `0` に設定する。SRT 単体取込では `SRTrack Object (fix)` も選べるが、既定は上側の動画が必要な `SRTrack Object` とする。`txt` 型はテキスト専用のため SRT 単体取込の選択肢に含めない。選択値は Importer 設定で保存し、AviUtl2 の次回起動時から適用する。
 

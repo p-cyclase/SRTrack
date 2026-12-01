@@ -89,4 +89,4 @@ Lua ハンドラーと AviUtl2 のファイルドロップハンドラーは起�
 
 初期実装で表示するのは Exporter、SRT 単体 Importer、動画ペア取込ハンドラーの登録結果である。Preview と GCMZDrops2 の Lua 動画ハンドラーの実行時詳細は、公開された安全な共有経路を追加できるまで診断ログへ含めない。Preview の診断情報は共通ログではなく、設定パネルでオン・オフできる編集画面上の局所表示として扱う。
 
-ログ項目、エラーコード、プライバシー方針は [05-errors-and-validation.md](05-errors-and-validation.md) を正とする。
+ログ項目、エラーコード、プライバシー方針は [09-errors-and-validation.md](09-errors-and-validation.md) を正とする。

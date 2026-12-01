@@ -26,7 +26,7 @@ SRTrackは、AviUtl2の編集タイムラインにあるテキスト情報と外
 
 `SRTrack Object (fix)`は動画を参照せず、自身の再生設定で外部SRTを時間変換する。`SRTrack Object (txt)`は自由入力した本文をObject範囲の字幕として扱う。
 
-Importerの配置経路、SRT単体取込、設定の反映時期は[06-importer.md](06-importer.md)と[08-settings.md](08-settings.md)に従う。字幕候補の統合と出力順序は[04-export.md](04-export.md)に従う。
+Importerの配置経路、SRT単体取込、設定の反映時期は[06-importer.md](06-importer.md)と[08-settings.md](08-settings.md)に従う。字幕候補の統合と出力順序は[05-export.md](05-export.md)に従う。
 
 ## 1.4 構成
 
@@ -51,7 +51,7 @@ SRTrackは、正しく取得・解析できた本文を、確実に字幕とし�
 
 一方で、理念上は実装すべきでも、技術的理由から実装を保留・見送りしている機能がある。Luaスクリプトで生成されるテキストなどがその例である。
 
-時間変換の詳細は[03-timing.md](03-timing.md)、テキストの時間に関係する制御文字と字幕出力の扱いは[04-export.md](04-export.md)に従う。
+時間変換の詳細は[03-timing.md](03-timing.md)、テキストの時間に関係する制御文字と字幕出力の扱いは[05-export.md](05-export.md)に従う。
 
 ## 1.6 検証と回帰テスト
 
@@ -59,4 +59,4 @@ SRTrackでは、本文を失わせず、編集結果に対応する字幕を出�
 
 `tests/manual/SRTrack-Regression.aup2`は、PreviewとExporterの代表的な正常系を確認する。`tests/diagnostics/SRTrack-Diagnostics.aup2`は、出力を継続できるエラー・警告・情報診断を確認する。Importerのドロップ操作はこれらのプロジェクトに含めず、空シーンで別途確認する。
 
-常設診断の設計方針、テストプロジェクトの配置・fixture管理・具体的な観察手順は、それぞれ[05-errors-and-validation.md](05-errors-and-validation.md)、[09-manual-regression-test.md](09-manual-regression-test.md)、[10-diagnostic-regression-test.md](10-diagnostic-regression-test.md)に従う。
+常設診断の設計方針、テストプロジェクトの配置・fixture管理・具体的な観察手順は、それぞれ[09-errors-and-validation.md](09-errors-and-validation.md)、[10-manual-regression-test.md](10-manual-regression-test.md)、[11-diagnostic-regression-test.md](11-diagnostic-regression-test.md)に従う。
