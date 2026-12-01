@@ -593,24 +593,16 @@ inline std::vector<SourceTimedCaption> clip_and_rebase_sources(
     return out;
 }
 
-inline std::vector<TimedBlock> merge_timed_blocks(const std::vector<TimedBlock>& raw,
-                                                   int64_t minimum_duration_ms) {
+inline std::vector<TimedBlock> merge_caption_blocks(const std::vector<TimedBlock>& raw,
+                                                     int64_t merge_duration_ms) {
     std::vector<TimedBlock> out;
     for (size_t i = 0; i < raw.size();) {
         TimedBlock block = raw[i++];
-        // The same inclusive duration rule handles every caption, including
-        // equal-start candidates whose duration is zero.
-        while (block.end - block.start <= minimum_duration_ms) {
-            const int64_t required_end = block.start + minimum_duration_ms;
-            if (i == raw.size() || raw[i].start > required_end) {
-                // Extend independently only when the required end is strictly
-                // before the next caption. At an exact boundary, concatenate
-                // so equal-time candidates are resolved in text order.
-                block.end = required_end;
-                break;
-            }
-            // The next caption starts before the current one can be extended.
-            // Combine it and evaluate the resulting duration again.
+        // The inclusive rule also joins equal-start, zero-duration candidates
+        // when the configured merge duration is zero.
+        const int64_t merge_boundary = block.start + merge_duration_ms;
+        while (block.end - block.start <= merge_duration_ms &&
+               i < raw.size() && raw[i].start <= merge_boundary) {
             block.text += raw[i].text;
             block.end = raw[i++].end;
         }
@@ -619,13 +611,29 @@ inline std::vector<TimedBlock> merge_timed_blocks(const std::vector<TimedBlock>&
     return out;
 }
 
+inline std::vector<TimedBlock> extend_caption_blocks(std::vector<TimedBlock> blocks,
+                                                       int64_t extension_duration_ms) {
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        TimedBlock& current = blocks[i];
+        const int64_t required_end = current.start + extension_duration_ms;
+        if (current.end > required_end) continue;
+        if (i + 1 == blocks.size()) {
+            current.end = required_end;
+            continue;
+        }
+        // Extension never shortens or overlaps an existing caption.
+        current.end = std::max(current.end, std::min(required_end, blocks[i + 1].start));
+    }
+    return blocks;
+}
+
 inline std::vector<TimedBlock> fill_short_gaps(std::vector<TimedBlock> blocks,
-                                               int64_t minimum_gap_ms) {
+                                               int64_t gap_completion_ms) {
     for (size_t i = 0; i + 1 < blocks.size(); ++i) {
         TimedBlock& current = blocks[i];
         const TimedBlock& next = blocks[i + 1];
         const int64_t gap = next.start - current.end;
-        if (gap >= 0 && gap <= minimum_gap_ms) {
+        if (gap >= 0 && gap <= gap_completion_ms) {
             current.end = next.start;
         }
     }
@@ -768,7 +776,8 @@ inline int64_t frame_milliseconds(int frame, int rate, int scale) {
 }
 
 inline std::vector<TimedBlock> build_timeline(std::vector<Caption> captions, int rate, int scale,
-                                               int64_t minimum_duration_ms) {
+                                               int64_t merge_duration_ms,
+                                               int64_t extension_duration_ms) {
     std::stable_sort(captions.begin(), captions.end(), [](const Caption& a, const Caption& b) {
         return a.start != b.start ? a.start < b.start : a.layer < b.layer;
     });
@@ -778,7 +787,8 @@ inline std::vector<TimedBlock> build_timeline(std::vector<Caption> captions, int
         raw.push_back({frame_milliseconds(captions[i].start,rate,scale),
                        frame_milliseconds(end,rate,scale),captions[i].text});
     }
-    return merge_timed_blocks(raw, minimum_duration_ms);
+    return extend_caption_blocks(merge_caption_blocks(raw, merge_duration_ms),
+                                 extension_duration_ms);
 }
 
 inline std::vector<TimedBlock> shift_timeline(const std::vector<TimedBlock>& blocks,

@@ -72,14 +72,14 @@ int main() {
   assert(simultaneous[1].end == 0 && simultaneous[1].text == "b");
   assert(simultaneous[2].end == 0 && simultaneous[2].text == "c");
   assert(simultaneous[3].end == 1000 && simultaneous[3].text == "d");
-  auto joined = merge_timed_blocks(simultaneous, 500);
+  auto joined = merge_caption_blocks(simultaneous, 500);
   assert(joined.size() == 1 && joined[0].start == 0 && joined[0].end == 1000 && joined[0].text == "abcd");
-  auto joined_with_zero_minimum = merge_timed_blocks(simultaneous, 0);
+  auto joined_with_zero_minimum = merge_caption_blocks(simultaneous, 0);
   assert(joined_with_zero_minimum.size() == 1 &&
          joined_with_zero_minimum[0].start == 0 &&
          joined_with_zero_minimum[0].end == 1000 &&
          joined_with_zero_minimum[0].text == "abcd");
-  auto unresolved_zero = merge_timed_blocks({{0, 0, "Z"}}, 0);
+  auto unresolved_zero = merge_caption_blocks({{0, 0, "Z"}}, 0);
   assert(unresolved_zero.size() == 1 && unresolved_zero[0].start == 0 &&
          unresolved_zero[0].end == 0 && unresolved_zero[0].text == "Z");
   const auto zero_srt = render_srt(unresolved_zero);
@@ -92,21 +92,27 @@ int main() {
       {0, 1000, "d", 3, 0}, {0, 1000, "b", 1, 0},
       {0, 1000, "a", 0, 0}, {0, 1000, "c", 2, 0}},
       SimultaneousOrder::lower_layer_first);
-  auto reverse_joined = merge_timed_blocks(reverse_simultaneous, 500);
+  auto reverse_joined = merge_caption_blocks(reverse_simultaneous, 500);
   assert(reverse_joined.size() == 1 && reverse_joined[0].text == "dcba");
 
-  auto ordinary_short = merge_timed_blocks({{0, 100, "A"}, {300, 1000, "B"}}, 500);
+  auto ordinary_short = merge_caption_blocks({{0, 100, "A"}, {300, 1000, "B"}}, 500);
   assert(ordinary_short.size() == 1 && ordinary_short[0].start == 0 && ordinary_short[0].end == 1000 && ordinary_short[0].text == "AB");
-  auto independently_extended = merge_timed_blocks({{0, 100, "A"}, {500, 1000, "B"}}, 500);
+  auto independently_extended = merge_caption_blocks({{0, 100, "A"}, {500, 1000, "B"}}, 500);
   assert(independently_extended.size() == 1);
   assert(independently_extended[0].start == 0 && independently_extended[0].end == 1000 && independently_extended[0].text == "AB");
-  auto separated_short = merge_timed_blocks({{0, 100, "A"}, {700, 800, "B"}}, 500);
+  auto separated_short = merge_caption_blocks({{0, 100, "A"}, {700, 800, "B"}}, 500);
   assert(separated_short.size() == 2);
-  assert(separated_short[0].start == 0 && separated_short[0].end == 500 && separated_short[0].text == "A");
-  assert(separated_short[1].start == 700 && separated_short[1].end == 1200 && separated_short[1].text == "B");
-  auto cascading_short = merge_timed_blocks({{0, 100, "A"}, {300, 350, "B"}, {450, 1000, "C"}}, 500);
+  assert(separated_short[0].start == 0 && separated_short[0].end == 100 && separated_short[0].text == "A");
+  assert(separated_short[1].start == 700 && separated_short[1].end == 800 && separated_short[1].text == "B");
+  auto extended_short = extend_caption_blocks(std::move(separated_short), 500);
+  assert(extended_short[0].end == 500 && extended_short[1].end == 1200);
+  auto bounded_extension = extend_caption_blocks({{0, 100, "A"}, {300, 1000, "B"}}, 500);
+  assert(bounded_extension[0].end == 300 && bounded_extension[0].text == "A");
+  auto no_extension = extend_caption_blocks({{0, 0, "Z"}}, 0);
+  assert(no_extension[0].end == 0 && no_extension[0].text == "Z");
+  auto cascading_short = merge_caption_blocks({{0, 100, "A"}, {300, 350, "B"}, {450, 1000, "C"}}, 500);
   assert(cascading_short.size() == 1 && cascading_short[0].start == 0 && cascading_short[0].end == 1000 && cascading_short[0].text == "ABC");
-  auto final_short = merge_timed_blocks({{0, 50, "A"}}, 500);
+  auto final_short = extend_caption_blocks(merge_caption_blocks({{0, 50, "A"}}, 500), 500);
   assert(final_short.size() == 1 && final_short[0].end == 500);
 
   // Optional gap filling applies to the final timeline, independent of the
