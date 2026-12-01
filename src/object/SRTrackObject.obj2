@@ -8,12 +8,12 @@
 -- Its optional preview is for editing only and is deliberately blank while saving.
 
 local function parse_timestamp(value)
-    local h, m, s, ms = value:match("^%s*(%d+):(%d+):(%d+)[,.](%d+)%s*$")
-    local fraction = value:match("[,.](%d+)%s*$")
-    h, m, s, ms = tonumber(h), tonumber(m), tonumber(s), tonumber(ms)
-    if not h or not m or not s or not ms or not fraction or m >= 60 or s >= 60 then
+    local h, m, s, fraction = value:match("^%s*(%d+):(%d%d):(%d%d)[,.](%d+)%s*$")
+    h, m, s = tonumber(h), tonumber(m), tonumber(s)
+    if not h or not m or not s or not fraction or #fraction > 3 or m >= 60 or s >= 60 then
         return nil
     end
+    local ms = tonumber(fraction)
     if #fraction == 1 then
         ms = ms * 100
     elseif #fraction == 2 then
@@ -30,18 +30,15 @@ local function parse_srt(bytes)
         for line in (block .. "\n"):gmatch("(.-)\n") do
             lines[#lines + 1] = line
         end
-        local timing_line
-        local timing_index
-        for index, line in ipairs(lines) do
-            if line:find("%-%->") then
-                timing_line, timing_index = line, index
-                break
-            end
+        while #lines > 0 and lines[#lines] == "" do
+            table.remove(lines)
         end
+        local timing_index = lines[1] and lines[1]:match("^%d+$") and 2 or 1
+        local timing_line = lines[timing_index]
         if timing_line then
             local left, right = timing_line:match("^%s*(.-)%s*%-%-%>%s*(.-)%s*$")
             local start, finish = left and parse_timestamp(left), right and parse_timestamp(right)
-            if start and finish and finish > start then
+            if start and finish and finish >= start then
                 local text = table.concat(lines, "\n", timing_index + 1)
                 if text ~= "" then
                     captions[#captions + 1] = { start = start, finish = finish, text = text }

@@ -47,7 +47,12 @@ inline bool parse_srt_timestamp(const std::string& value, int64_t& result) {
     for (size_t i = hour_start; i < p - 1; ++i) h = h * 10 + value[i] - '0';
     if (!number(2, m) || p >= value.size() || value[p++] != ':' || !number(2, s) || p >= value.size() || (value[p] != ',' && value[p] != '.')) return false;
     ++p;
-    if (!number(3, ms) || m > 59 || s > 59) return false;
+    const size_t fraction_start = p;
+    while (p < value.size() && value[p] >= '0' && value[p] <= '9') ++p;
+    const size_t fraction_length = p - fraction_start;
+    if (fraction_length == 0 || fraction_length > 3 || m > 59 || s > 59) return false;
+    for (size_t i = fraction_start; i < p; ++i) ms = ms * 10 + value[i] - '0';
+    for (size_t i = fraction_length; i < 3; ++i) ms *= 10;
     while (p < value.size() && (value[p] == ' ' || value[p] == '\t')) ++p;
     if (p != value.size()) return false;
     result = ((h * 60 + m) * 60 + s) * 1000 + ms;
@@ -75,12 +80,16 @@ inline std::vector<SrtCaption> parse_srt(const std::string& input, size_t* rejec
             if (end == std::string::npos) break;
             start = end + 1;
         }
-        size_t time_line = !lines.empty() && lines[0].find_first_not_of("0123456789 \t") == std::string::npos ? 1 : 0;
+        while (!lines.empty() && lines.back().empty()) lines.pop_back();
+        if (lines.empty()) return;
+        const bool has_cue_number = !lines.empty() && !lines[0].empty() &&
+                                    lines[0].find_first_not_of("0123456789") == std::string::npos;
+        const size_t time_line = has_cue_number ? 1 : 0;
         if (time_line >= lines.size()) { ++bad; return; }
         size_t arrow = lines[time_line].find("-->");
         if (arrow == std::string::npos) { ++bad; return; }
         int64_t begin = 0, end = 0;
-        if (!parse_srt_timestamp(lines[time_line].substr(0, arrow), begin) || !parse_srt_timestamp(lines[time_line].substr(arrow + 3), end) || end <= begin) { ++bad; return; }
+        if (!parse_srt_timestamp(lines[time_line].substr(0, arrow), begin) || !parse_srt_timestamp(lines[time_line].substr(arrow + 3), end) || end < begin) { ++bad; return; }
         std::string text;
         for (size_t i = time_line + 1; i < lines.size(); ++i) { if (i > time_line + 1) text += '\n'; text += lines[i]; }
         if (text.empty()) { ++bad; return; }
@@ -103,6 +112,16 @@ inline std::vector<TimedBlock> map_srt_to_scene(const std::vector<SrtCaption>& c
     if (object_end <= object_start || speed <= 0) return out;
     const double source_end = source_start + speed * (object_end - object_start);
     for (const auto& caption : captions) {
+        // Preserve a valid zero-length SRT cue when its source point belongs
+        // to this Object.  It can be resolved by later timeline shaping.
+        if (caption.start == caption.end) {
+            if (caption.start < source_start || caption.start >= source_end) continue;
+            int64_t point = object_start + static_cast<int64_t>((caption.start - source_start) / speed + 0.5);
+            point = std::max(point, object_start);
+            point = std::min(point, object_end);
+            out.push_back({point, point, caption.text});
+            continue;
+        }
         double left = std::max<double>(caption.start, source_start);
         double right = std::min<double>(caption.end, source_end);
         if (right <= left) continue;
@@ -149,7 +168,8 @@ inline std::vector<TimedBlock> map_looped_srt_starts_to_scene(const std::vector<
     for (const auto& caption : captions) {
         const double caption_start = std::max<int64_t>(0, caption.start);
         const double caption_end = std::min<int64_t>(source_duration, caption.end);
-        if (caption_end <= caption_start) continue;
+        if (caption_end < caption_start ||
+            (caption_end == caption_start && caption_start >= source_duration)) continue;
         const int64_t first_cycle = static_cast<int64_t>(std::floor((source_start - caption_end) / source_duration));
         for (int64_t cycle = first_cycle; ; ++cycle) {
             const double begin = caption_start + cycle * static_cast<double>(source_duration);
@@ -189,7 +209,8 @@ inline std::vector<TimedBlock> map_looped_srt_to_scene(const std::vector<SrtCapt
         // appears after a wrap, and a caption crossing D ends at the wrap.
         const int64_t caption_start = std::max<int64_t>(0, caption.start);
         const int64_t caption_end = std::min<int64_t>(source_duration, caption.end);
-        if (caption_end <= caption_start) continue;
+        if (caption_end < caption_start ||
+            (caption_end == caption_start && caption_start >= source_duration)) continue;
         int64_t cycle = (source_start - caption_end) / source_duration;
         if (source_start - caption_end < 0 && (source_start - caption_end) % source_duration) --cycle;
         for (;; ++cycle) {
@@ -198,7 +219,11 @@ inline std::vector<TimedBlock> map_looped_srt_to_scene(const std::vector<SrtCapt
             if (left_source >= source_end) break;
             const int64_t left = std::max(left_source, source_start);
             const int64_t right = std::min(right_source, source_end);
-            if (right <= left) continue;
+            if (caption_start == caption_end) {
+                if (left_source < source_start || left_source >= source_end) continue;
+            } else if (right <= left) {
+                continue;
+            }
             int64_t start = object_start + static_cast<int64_t>(std::llround((left - source_start) / speed));
             int64_t end = object_start + static_cast<int64_t>(std::llround((right - source_start) / speed));
             start = std::max(start, object_start);

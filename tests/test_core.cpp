@@ -12,11 +12,37 @@ int main() {
       "\xEF\xBB\xBF" "1\r\n00:00:01,000 --> 00:00:03,000\r\n第一行\r\n第二行\r\n\r\n"
       "2\r\n00:00:05,000 --> 00:00:06,000\r\n次\r\n", &rejected);
   assert(rejected == 0 && source.size() == 2 && source[0].text == "第一行\n第二行");
-  assert(parse_srt("1\n00:00:00,000 --> 00:00:00,000\n不正\n", &rejected).empty() && rejected == 1);
+  auto zero_source = parse_srt("1\n00:00:00,000 --> 00:00:00,000\nzero\n", &rejected);
+  assert(rejected == 0);
+  assert(zero_source.size() == 1);
+  assert(zero_source[0].start == 0);
+  assert(zero_source[0].end == 0);
+  assert(zero_source[0].text == "zero");
+  auto fractional_source = parse_srt("00:00:01.1 --> 00:00:02,12\n分数\n", &rejected);
+  assert(rejected == 0 && fractional_source.size() == 1 &&
+         fractional_source[0].start == 1100 && fractional_source[0].end == 2120);
+  assert(parse_srt("1\n00:00:00,000 --> 00:00:00,0000\n不正\n", &rejected).empty() && rejected == 1);
+  assert(parse_srt("見出し\n00:00:00,000 --> 00:00:01,000\n不正\n", &rejected).empty() && rejected == 1);
 
   auto mapped = map_srt_to_scene(source, 10000, 14000, 1000, 2.0);
   assert(mapped.size() == 2 && mapped[0].start == 10000 && mapped[0].end == 11000);
   assert(mapped[1].start == 12000 && mapped[1].end == 12500);
+  auto zero_mapped = map_srt_to_scene(zero_source, 10000, 14000, 0, 1.0);
+  assert(zero_mapped.size() == 1 && zero_mapped[0].start == 10000 &&
+         zero_mapped[0].end == 10000 && zero_mapped[0].text == "zero");
+  auto zero_started = map_srt_starts_to_scene(zero_source, 10000, 14000, 0, 4000, 1.0, false);
+  assert(zero_started.size() == 1 && zero_started[0].start == 10000 &&
+         zero_started[0].end == 10000 && zero_started[0].text == "zero");
+  auto zero_looped = map_looped_srt_to_scene(
+      {{1000, 1000, "zero-loop", 0}}, 0, 3500, 0, 2000, 1.0);
+  assert(zero_looped.size() == 2 && zero_looped[0].start == 1000 &&
+         zero_looped[0].end == 1000 && zero_looped[1].start == 3000 &&
+         zero_looped[1].end == 3000);
+  auto zero_looped_started = map_looped_srt_starts_to_scene(
+      {{1000, 1000, "zero-loop", 0}}, 0, 3500, 0, 3500, 2000, 1.0, false);
+  assert(zero_looped_started.size() == 2 && zero_looped_started[0].start == 1000 &&
+         zero_looped_started[0].end == 1000 && zero_looped_started[1].start == 3000 &&
+         zero_looped_started[1].end == 3000);
 
   auto video_bound = map_video_bound_srt_segment({{5000, 7000, "途中", 0}}, 5000, 8000,
                                                   0, 0, 1.0, false, 0);
