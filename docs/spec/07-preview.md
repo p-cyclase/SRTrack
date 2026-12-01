@@ -1,12 +1,12 @@
 # 7. Preview
 
-Previewは、編集画面で現在のObjectが参照する字幕を確認するための補助表示である。最終SRTの統合結果や動画内テロップを再現するものではなく、動画書き出し中には描画しない。時間変換と参照動画の探索は[03-timing.md](03-timing.md)に従う。
+Previewは、編集画面で現在のObjectが参照する字幕を確認するための補助表示である。最終SRTの統合結果や動画内テロップを再現するものではなく、動画書き出し中には描画しない。時間変換と参照動画の探索は[03-timing.md](03-timing.md)に、外部SRTの共通解釈は[12-external-srt.md](12-external-srt.md)に従う。
 
 ## 7.1 表示条件
 
 三種のSRTrack Objectは個別に`字幕プレビュー`を持つ。`SRTrack設定`の全体Previewがオンであり、かつObject個別の`字幕プレビュー`がオンである場合だけ、編集画面へ描画する。全体Previewをオフにしても、Object個別の設定値は変更しない。
 
-空でない通常Previewの本文には、Object種別を問わず`[SRTrack] `を付ける。この接頭辞は動画書き出しとExporterのSRT出力には含めない。`SRTrack Object (txt)`はObjectの座標系で本文を描画する。
+三種のSRTrack ObjectのPreviewは、それぞれのObjectの座標系に描画する。Objectの座標を動かすと、Previewも同じ位置へ移動する。空でない通常Previewの本文には、Object種別を問わず`[SRTrack] `を付ける。この接頭辞は動画書き出しとExporterのSRT出力には含めない。
 
 ## 7.2 画面内メッセージ
 

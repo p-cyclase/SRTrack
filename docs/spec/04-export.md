@@ -26,6 +26,8 @@ SRTrack Exporter は次の情報を共通形式へ正規化して後段へ渡す
 
 各 Object 単独の SRT 時刻は Preview と Exporter で一致させる。テキスト等との統合・結合・オフセット後の最終 SRT は Preview の対象外である。
 
+`SRTrack Object`と`SRTrack Object (fix)`が参照する外部SRTの文字コード、字幕区間、ゼロ長字幕の共通解釈は[12-external-srt.md](12-external-srt.md)に従う。
+
 ## 4.2 字幕候補の統合
 
 Exporter は、字幕候補を次の順に処理する。

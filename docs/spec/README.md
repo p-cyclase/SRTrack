@@ -13,7 +13,8 @@ SRTrack は AviUtl ExEdit2 上の字幕ソースを統合し、編集後のタ�
 | 文書 | 内容 |
 | --- | --- |
 | [01-overview.md](01-overview.md) | 構成、利用の流れ、対象外 |
-| [02-object.md](02-object.md) | 三種の SRTrack Object と外部SRT入力 |
+| [02-object.md](02-object.md) | 三種の SRTrack Object |
+| [12-external-srt.md](12-external-srt.md) | 外部SRTの共通解釈 |
 | [03-timing.md](03-timing.md) | SRTrack Object の字幕解釈（時間変換、動画参照、有効区間、ループ） |
 | [04-export.md](04-export.md) | 字幕統合と SRT 出力 |
 | [05-errors-and-validation.md](05-errors-and-validation.md) | エラー、互換性、検証計画 |
