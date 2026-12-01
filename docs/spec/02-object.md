@@ -28,6 +28,9 @@ SRTrack Objectの役割は、SRT参照、Object範囲、全長などの値をExp
 
 再生位置`P`、再生速度、ループ再生は保持せず、Exporterが出力時に参照動画から取得することを想定する。動画参照と時間変換は[03-timing.mdの3.2](03-timing.md#32-srtrack-object)に従う。
 
+Importerは動画ペア取込時に、編集操作を補助するため動画とSRTrack Objectをグループ化する。
+両者のグループ化の有無は、[03-timing.mdの3.2.1](03-timing.md#321-参照動画と有効区間)で定める参照動画の探索条件に影響しない。
+
 ## 2.3 SRTrack Object (fix)
 
 SRTrack Object (fix)は動画オブジェクトを参照しない独立したObjectである。`SRTファイル`、`全長 D`、`字幕プレビュー`に加えて、再生開始位置`P`、再生速度、ループ再生の値も保持する。Exporterは動画オブジェクトを探索せず、これらの値を直接参照する。Previewも同じ値を編集時の補助表示に利用する。
