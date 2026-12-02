@@ -1,11 +1,11 @@
 #include <windows.h>
-101 DIALOGEX 0, 0, 360, 268
+101 DIALOGEX 0, 0, 360, 234
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "SRTrack Exporter"
 FONT 9, "Yu Gothic UI"
 BEGIN
-    CONTROL "", 1030, "SysTabControl32", WS_VISIBLE | WS_TABSTOP, 8, 5, 344, 236
-    DEFPUSHBUTTON "エクスポート…", 1020, 252, 246, 100, 14
+    CONTROL "", 1030, "SysTabControl32", WS_VISIBLE | WS_TABSTOP, 8, 5, 344, 202
+    DEFPUSHBUTTON "エクスポート…", 1020, 252, 212, 100, 14
 END
 
 103 DIALOGEX 0, 0, 336, 198
@@ -19,7 +19,7 @@ BEGIN
     AUTORADIOBUTTON "すべてのレイヤー", 1010, 17, 51, 120, 12, WS_GROUP
     AUTORADIOBUTTON "レイヤーを指定する", 1011, 165, 51, 120, 12
     LTEXT "番号（例: 3, 5, 8-10）", 1033, 17, 68, 130, 11
-    EDITTEXT 1001, 160, 65, 160, 14, ES_AUTOHSCROLL
+    EDITTEXT 1001, 160, 67, 160, 12, ES_AUTOHSCROLL
     LTEXT "名前（1行に1件、完全一致）", 1034, 17, 86, 130, 11
     EDITTEXT 1012, 160, 83, 160, 34, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
     LTEXT "番号・名前で同じレイヤーが対象になる場合、重複せず１回だけ出力されます。", 1035, 17, 121, 300, 10
@@ -29,7 +29,7 @@ BEGIN
     AUTOCHECKBOX "セリフ準備（PSDToolkit）", 1014, 190, 146, 130, 12
 END
 
-104 DIALOGEX 0, 0, 336, 218
+104 DIALOGEX 0, 0, 336, 184
 STYLE WS_CHILD | DS_CONTROL
 FONT 9, "Yu Gothic UI"
 BEGIN
@@ -38,25 +38,21 @@ BEGIN
     AUTOCHECKBOX "絵文字をカッコ書きで残す", 1022, 175, 15, 145, 12
     LTEXT "ルビ・絵文字以外の制御文字、スクリプトなどは削除されます。", 1046, 17, 30, 295, 10
     AUTOCHECKBOX "待機・クリアを反映", 1025, 17, 46, 145, 12
-    LTEXT "待機時間・表示速度・文字数から各テキストの表示時間を計算し、クリアのタイミングで字幕を区切ります。", 1050, 17, 60, 295, 12
-    GROUPBOX "時間の整形", 1041, 8, 84, 320, 128
+    LTEXT "待機・表示速度・文字数を反映し、クリアで字幕を区切ります。", 1050, 17, 60, 295, 12
+    GROUPBOX "時間の整形", 1041, 8, 84, 320, 96
     LTEXT "字幕結合時間（秒）", 1042, 17, 96, 92, 12
-    EDITTEXT 1016, 112, 93, 56, 14, ES_AUTOHSCROLL
+    EDITTEXT 1016, 112, 95, 56, 12, ES_AUTOHSCROLL
     LTEXT "字幕延長時間（秒）", 1053, 178, 96, 90, 12
-    EDITTEXT 1052, 270, 93, 50, 14, ES_AUTOHSCROLL
+    EDITTEXT 1052, 270, 95, 50, 12, ES_AUTOHSCROLL
     LTEXT "空白補完時間（秒）", 1049, 17, 114, 92, 12
-    EDITTEXT 1027, 112, 111, 56, 14, ES_AUTOHSCROLL
+    EDITTEXT 1027, 112, 113, 56, 12, ES_AUTOHSCROLL
     LTEXT "同時オブジェクトの結合順", 1047, 17, 132, 112, 12
     AUTORADIOBUTTON "上のレイヤーから", 1023, 140, 132, 85, 12, WS_GROUP
     AUTORADIOBUTTON "下のレイヤーから", 1024, 230, 132, 85, 12
-    LTEXT "短い字幕は結合後に延長され、短い空白は直前の字幕を延長して埋められます。", 1043, 17, 148, 295, 12
-    AUTOCHECKBOX "時刻を指定間隔へクオンタイズする", 1028, 17, 166, 175, 12
-    LTEXT "クオンタイズ（秒）", 1051, 195, 166, 70, 12
-    EDITTEXT 1029, 270, 163, 50, 14, ES_AUTOHSCROLL
-    AUTOCHECKBOX "時刻をオフセットする", 1054, 17, 181, 145, 12
-    LTEXT "オフセット（秒）", 1038, 195, 181, 70, 12
-    EDITTEXT 1002, 270, 178, 50, 14, ES_AUTOHSCROLL
-    LTEXT "完成した字幕全体の時刻を移動します。", 1048, 17, 196, 295, 10
+    AUTOCHECKBOX "クオンタイズ（秒）", 1028, 17, 148, 90, 12
+    EDITTEXT 1029, 112, 149, 56, 12, ES_AUTOHSCROLL
+    AUTOCHECKBOX "オフセット（秒）", 1054, 17, 163, 90, 12
+    EDITTEXT 1002, 112, 164, 56, 12, ES_AUTOHSCROLL
 END
 
 105 DIALOGEX 0, 0, 320, 218
