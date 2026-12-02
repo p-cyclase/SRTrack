@@ -84,14 +84,14 @@ STYLE WS_CHILD | DS_CONTROL
 FONT 9, "Yu Gothic UI"
 BEGIN
     GROUPBOX "Importer", -1, 8, 5, 320, 88
-    AUTOCHECKBOX "動画ファイルドロップ時、同名の SRT ファイルがあれば読み込む", 2001, 17, 17, 300, 12
-    AUTOCHECKBOX "SRT ファイル単体のドロップを読み込む", 2002, 17, 35, 250, 12
+    AUTOCHECKBOX "動画ファイルドロップ時、同名のSRTがあれば読み込む", 2001, 17, 17, 300, 12
+    AUTOCHECKBOX "SRT単体のドロップを読み込む", 2002, 17, 35, 250, 12
     AUTORADIOBUTTON "SRTrack Object", 2003, 31, 52, 120, 12, WS_GROUP
     AUTORADIOBUTTON "SRTrack Object (fix)", 2004, 170, 52, 125, 12
-    LTEXT "Importer の変更は、AviUtl2 を再起動後のファイルドロップから反映されます。", -1, 17, 70, 300, 12
+    LTEXT "取込設定の変更は、AviUtl2 を再起動した後のファイルドロップから反映されます。", -1, 17, 70, 300, 12
     GROUPBOX "Preview", -1, 8, 98, 320, 43
-    AUTOCHECKBOX "編集画面に字幕プレビューを表示する", 2008, 17, 110, 240, 12
-    AUTOCHECKBOX "Preview の診断情報を表示する", 2009, 17, 125, 240, 12
+    AUTOCHECKBOX "字幕プレビューを表示する", 2008, 17, 110, 240, 12
+    AUTOCHECKBOX "診断情報を表示する", 2009, 17, 125, 240, 12
 END
 
 107 DIALOGEX 0, 0, 336, 145
