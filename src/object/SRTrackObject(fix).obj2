@@ -31,8 +31,9 @@ local function draw(text, color, detail)
     obj.draw()
 end
 local function clear() obj.load("text", ""); obj.draw() end
-local function setting(text,detail) draw("[SRTrack: 設定] "..text,0xffff80,detail) end
-local function read_failure(text,detail) draw("[SRTrack: 読み込みに失敗] "..text,0xff8080,detail) end
+local function setting(text,detail) draw("[SRTrack: 設定] "..text,0xffa040,detail) end
+local function input_failure(text,detail) draw("[SRTrack: 入力] "..text,0xff8080,detail) end
+local function environment_failure(text,detail) draw("[SRTrack: 動作環境] "..text,0xff8080,detail) end
 local function global_preview_enabled()
     local ok,module=pcall(function() return obj.module("SRTrack") end)
     if not ok or not module or not module.preview_enabled then return true end
@@ -78,18 +79,24 @@ else
         if not ok or not module or not module.read_utf8_file then
             global[key.."_bytes"]=""
             global[key.."_error"]="SRTrack.mod2 を読み込めません"
+            global[key.."_error_kind"]="environment"
         else
             local read_ok,bytes=pcall(module.read_utf8_file,file)
             global[key.."_bytes"]=read_ok and bytes or ""
             global[key.."_error"]=read_ok and "" or tostring(bytes)
+            global[key.."_error_kind"]=read_ok and "" or "input"
         end
     end
     local err=global[key.."_error"] or ""
+    local error_kind=global[key.."_error_kind"] or ""
     local bytes=global[key.."_bytes"] or ""
-    if err~="" then read_failure(err,diagnostic_status("SRT読込失敗")) else
+    if err~="" then
+        if error_kind=="environment" then environment_failure(err,diagnostic_status("SRT読込失敗"))
+        else input_failure(err,diagnostic_status("SRT読込失敗")) end
+    else
         local parsed=captions(bytes)
         if #parsed==0 and bytes~="" then
-            read_failure("有効な SRT 字幕が見つかりません",diagnostic_status("SRT字幕なし"))
+            input_failure("有効な SRT 字幕が見つかりません",diagnostic_status("SRT字幕なし"))
         else
             local now=position*1000+(speed/100)*obj.time*1000
             if loop then now=now%(source_duration*1000) end

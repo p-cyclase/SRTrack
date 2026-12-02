@@ -52,13 +52,13 @@ end
 local function read_srt_bytes(path)
     local ok, module = pcall(function() return obj.module("SRTrack") end)
     if not ok or not module or not module.read_utf8_file then
-        return nil, "SRTrack.mod2 を読み込めません"
+        return nil, "SRTrack.mod2 を読み込めません", "environment"
     end
     local read_ok, bytes = pcall(module.read_utf8_file, path)
     if not read_ok then
-        return nil, bytes
+        return nil, bytes, "input"
     end
-    return bytes, nil
+    return bytes, nil, nil
 end
 
 local function global_preview_enabled()
@@ -107,16 +107,20 @@ local function clear_preview()
     obj.draw()
 end
 
-local function draw_notice(text, diagnostic)
-    draw_preview("[SRTrack: 注意] " .. text, 0xffa040, 0x403000, diagnostic)
+local function draw_reference(text, diagnostic)
+    draw_preview("[SRTrack: 参照] " .. text, 0xffff80, 0x404000, diagnostic)
 end
 
 local function draw_setting(text, diagnostic)
-    draw_preview("[SRTrack: 設定] " .. text, 0xffff80, 0x404000, diagnostic)
+    draw_preview("[SRTrack: 設定] " .. text, 0xffa040, 0x403000, diagnostic)
 end
 
-local function draw_read_failure(text, diagnostic)
-    draw_preview("[SRTrack: 読み込みに失敗] " .. text, 0xff8080, 0x400000, diagnostic)
+local function draw_input(text, diagnostic)
+    draw_preview("[SRTrack: 入力] " .. text, 0xff8080, 0x400000, diagnostic)
+end
+
+local function draw_environment(text, diagnostic)
+    draw_preview("[SRTrack: 動作環境] " .. text, 0xff8080, 0x400000, diagnostic)
 end
 
 -- obj.getvalue(layer, ...) reads the Object present on that layer at the
@@ -210,9 +214,9 @@ else
     local state, state_error = nearest_upper_video_state()
     if not state then
         if state_error == "上側に動画 Object がありません" then
-            draw_notice(state_error, diagnostic_state(nil, "動画なし"))
+            draw_reference(state_error, diagnostic_state(nil, "動画なし"))
         else
-            draw_read_failure(state_error, diagnostic_state(nil, "再生設定未取得"))
+            draw_environment(state_error, diagnostic_state(nil, "再生設定未取得"))
         end
         return
     end
@@ -220,21 +224,28 @@ else
     local path_key = cache_prefix .. "_path"
     local bytes_key = cache_prefix .. "_bytes"
     local error_key = cache_prefix .. "_error"
+    local error_kind_key = cache_prefix .. "_error_kind"
     if global[path_key] ~= file then
         global[path_key] = file
-        local bytes, message = read_srt_bytes(file)
+        local bytes, message, error_kind = read_srt_bytes(file)
         global[bytes_key] = bytes or ""
         global[error_key] = message or ""
+        global[error_kind_key] = error_kind or ""
     end
 
     local message = global[error_key] or ""
+    local error_kind = global[error_kind_key] or ""
     local bytes = global[bytes_key] or ""
     if message ~= "" then
-        draw_read_failure(message, diagnostic_state(state, "SRT読込失敗"))
+        if error_kind == "environment" then
+            draw_environment(message, diagnostic_state(state, "SRT読込失敗"))
+        else
+            draw_input(message, diagnostic_state(state, "SRT読込失敗"))
+        end
     else
         local captions = parse_srt(bytes)
         if #captions == 0 and bytes ~= "" then
-            draw_read_failure("有効な SRT 字幕が見つかりません", diagnostic_state(state, "SRT字幕なし"))
+            draw_input("有効な SRT 字幕が見つかりません", diagnostic_state(state, "SRT字幕なし"))
         else
             local source_time = midpoint_aware_source_time()
             local diagnostic = midpoint_timing_diagnostic()
