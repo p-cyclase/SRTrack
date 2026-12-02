@@ -59,4 +59,4 @@ SRTrackでは、本文を失わせず、編集結果に対応する字幕を出�
 
 `tests/manual/SRTrack-Regression.aup2`は、PreviewとExporterの代表的な正常系を確認する。`tests/diagnostics/SRTrack-Diagnostics.aup2`は、出力を継続できるエラー・警告・情報診断を確認する。Importerのドロップ操作はこれらのプロジェクトに含めず、空シーンで別途確認する。
 
-常設診断の設計方針、テストプロジェクトの配置・fixture管理・具体的な観察手順は、それぞれ[09-errors-and-validation.md](09-errors-and-validation.md)、[10-manual-regression-test.md](10-manual-regression-test.md)、[11-diagnostic-regression-test.md](11-diagnostic-regression-test.md)に従う。
+常設診断の設計方針、テストプロジェクトの配置・fixture管理・具体的な観察手順は、それぞれ[09-errors-and-validation.md](09-errors-and-validation.md)、[10-manual-regression-test.md](10-manual-regression-test.md)に従う。

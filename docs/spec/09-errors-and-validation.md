@@ -53,6 +53,6 @@ Previewは、現在編集中のObjectに関係する状態を編集画面上の�
 
 ## 9.5 現行の検証
 
-現行の手動回帰テストは、[10-manual-regression-test.md](10-manual-regression-test.md)と[11-diagnostic-regression-test.md](11-diagnostic-regression-test.md)に従う。前者は正常系のPreview／Exporter、後者は意図的な欠損・部分破損・不正設定に対する診断と出力継続を扱う。
+現行の手動回帰テストは、[10-manual-regression-test.md](10-manual-regression-test.md)に従う。正常系プロジェクトはPreview／Exporterの通常動作を、異常系プロジェクトは意図的な欠損・部分破損・不正設定に対する診断と出力継続を扱う。
 
 旧単一ObjectとMonitorを前提とした検証記録は、[履歴: 旧構成の検証記録](../history/09-legacy-validation.md)に退避した。現行の実装状態や受け入れ条件としては用いない。

@@ -50,11 +50,11 @@ out/
 
 `.aup2` と SRT fixture は Git 管理する。動画 fixture は容量と環境差のため Git 管理しない。共同開発者が手動回帰プロジェクトを使う場合は、各 `README.md` が示すファイル名・長さ・フレームレートに合うローカル動画を `fixtures/` へ用意し、AviUtl2 上で参照先を指定し直す必要がある。
 
-テストの詳細と確認項目は [手動回帰テスト仕様](spec/10-manual-regression-test.md)、[診断回帰テスト仕様](spec/11-diagnostic-regression-test.md) を参照する。
+テストの詳細と確認項目は[手動回帰テスト仕様](spec/10-manual-regression-test.md)を参照する。
 
 ## リリース
 
-公開用 ZIP は [リリースとコミュニティ仕様](spec/12-release-and-community.md) に従う。`tools/package-release.ps1` は、ビルド済みの `out/` から版番号付きの ZIP を作る。GitHub Release にはその ZIP、該当する `CHANGELOG.md` の記録、タグを対応づける。
+公開用 ZIP は [リリースとコミュニティ仕様](spec/11-release-and-community.md) に従う。`tools/package-release.ps1` は、ビルド済みの `out/` から版番号付きの ZIP を作る。GitHub Release にはその ZIP、該当する `CHANGELOG.md` の記録、タグを対応づける。
 
 ## 履歴資料
 

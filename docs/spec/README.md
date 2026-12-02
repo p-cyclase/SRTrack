@@ -21,9 +21,8 @@ SRTrack は AviUtl ExEdit2 上の字幕ソースを統合し、編集後のタ�
 | [07-preview.md](07-preview.md) | Preview の表示と診断 |
 | [08-settings.md](08-settings.md) | SRTrack 全体に適用する利用者設定 |
 | [09-errors-and-validation.md](09-errors-and-validation.md) | エラー、互換性、検証計画 |
-| [10-manual-regression-test.md](10-manual-regression-test.md) | Preview／Exporter 用の手動回帰テストプロジェクト計画 |
-| [11-diagnostic-regression-test.md](11-diagnostic-regression-test.md) | Exporter 診断用の手動回帰テストプロジェクト計画 |
-| [12-release-and-community.md](12-release-and-community.md) | GitHub Release、配布物、不具合報告と貢献 |
+| [10-manual-regression-test.md](10-manual-regression-test.md) | Preview／Exporter 用の正常系・異常系手動回帰テストプロジェクト計画 |
+| [11-release-and-community.md](11-release-and-community.md) | GitHub Release、配布物、不具合報告と貢献 |
 
 未解決の不具合、実機確認待ち、将来対応は、正規仕様とは分けて[課題台帳](../issue-register.md)で管理する。
 

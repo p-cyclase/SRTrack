@@ -1,6 +1,6 @@
-# SRTrack 診断用手動回帰テスト
+# SRTrack 異常系手動回帰テスト
 
-`SRTrack-Diagnostics.aup2` は、Exporter が出力継続できる異常入力と診断表示を確認するための18秒・30fpsプロジェクトです。通常の Preview／Exporter 回帰は `../manual/SRTrack-Regression.aup2` を使います。
+`SRTrack-Diagnostics.aup2` は、PreviewとExporterが異常入力に対して理由を表示し、取得できる字幕の出力を継続できることを確認するための18秒・30fpsプロジェクトです。通常のPreview／Exporter回帰は `../manual/SRTrack-Regression.aup2` を使います。
 
 ## 前提
 
