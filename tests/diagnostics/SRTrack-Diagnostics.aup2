@@ -117,3 +117,16 @@ effect.name=SRTrackObject(txt)
 字幕プレビュー=1
 [6.1]
 effect.name=標準描画
+[7]
+layer=1
+frame=540,629
+[7.0]
+effect.name=SRTrackObject(fix)
+SRT ファイル=C:\Codex\SRTrack\tests\diagnostics\fixtures\empty.srt
+再生位置=0.000
+再生速度=100.00
+ループ再生=0
+全長=0.000
+字幕プレビュー=1
+[7.1]
+effect.name=標準描画

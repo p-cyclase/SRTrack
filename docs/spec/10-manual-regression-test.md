@@ -28,6 +28,7 @@ tests/
     checklist.md
     fixtures/
       diagnostic-partial.srt
+      empty.srt
 ```
 
 - 素材は短い自作動画と、権利関係が明確なテスト字幕だけを使う。基準動画にはSRTの各区間と対応する表示を含め、Previewを目視比較できるようにする。
@@ -93,18 +94,18 @@ Exporterの基準は初期設定とする。
 
 ## 10.5 異常系プロジェクト
 
-`tests/diagnostics/SRTrack-Diagnostics.aup2`は、個別Objectの取得失敗、不正なSRT区間、再生設定・ループ周期の不足、参照動画の不在を扱う。正常系プロジェクトへ意図的な失敗Objectを常設しない。
+`tests/diagnostics/SRTrack-Diagnostics.aup2`は、個別Objectの取得失敗、不正なSRT区間、再生設定・ループ周期の不足、参照動画の不在、最終0秒字幕を扱う。正常系プロジェクトへ意図的な失敗Objectを常設しない。
 
 ### 素材と管理
 
-- プロジェクトと`fixtures/diagnostic-partial.srt`はGit管理する。生成される`SRTrack-Diagnostics.srt`はGit管理しない。
+- プロジェクトと`fixtures/diagnostic-partial.srt`、`fixtures/empty.srt`はGit管理する。生成される`SRTrack-Diagnostics.srt`はGit管理しない。
 - 動画fixtureは新設せず、`tests/manual/fixtures/regression-video.mp4`、`regression-video.srt`、`fix.srt`を読み取り専用で再利用する。
 - `diagnostic-missing.srt`は作成しない。存在しない参照として`EXP-SRT-READ`を再現する。
 - fixtureの本文には、個人情報・第三者著作物を含まない識別用文字列だけを使う。
 
 ### テストマップ
 
-プロジェクトは1920×1080、30fps、18秒とする。各ケースは3秒ずつ並べ、正常なObjectを先頭と末尾に置くことで、個別の取得失敗後も処理が継続することを一つの出力で確認する。
+プロジェクトは1920×1080、30fps、21秒とする。各ケースは3秒ずつ並べ、正常なObjectを先頭と末尾に置くことで、個別の取得失敗後も処理が継続することを一つの出力で確認する。
 
 | 区間 | ケース | 期待する診断と出力 |
 | --- | --- | --- |
@@ -114,6 +115,7 @@ Exporterの基準は初期設定とする。
 | 9〜12秒 | ループ再生と`全長 D=0`のSRTrack Object | `EXP-VIDEO-LOOP-DURATION`警告。該当区間を除外する。 |
 | 12〜15秒 | 上側に動画がないSRTrack Object | `EXP-VIDEO-MISSING`情報。警告・エラーを増やさず該当区間を出力しない。 |
 | 15〜18秒 | 正常なSRTrack Object (txt) | `DIAG-TXT`を一つの字幕として出力し、異常後も処理継続を確認する。 |
+| 18〜21秒 | 開始・終了が同時刻のSRTを指定したSRTrack Object (fix)、`empty.srt` | 基準設定では字幕延長の対象となる。時間整形をすべて0秒にした焦点テストでは、本文付きの0秒字幕を出力し、`EXP-ZERO-DURATION`を記録する。 |
 
 基準出力の想定診断数は、警告3件、エラー0件、情報1件以上である。出力SRTには少なくとも`FIX-A`、`PARTIAL-VALID`、`DIAG-TXT`が含まれる。診断数だけを固定の正解とせず、コード、対象Object、レイヤー、フレーム、出力継続を確認する。
 

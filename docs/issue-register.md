@@ -47,11 +47,11 @@
 
 ### TST-ZERO-DURATION-001 最終0秒字幕の回帰ケース追加
 
-- 状態: 実装待ち
+- 状態: 確認待ち
 - 関連仕様: [05-export.md](spec/05-export.md)、[09-errors-and-validation.md](spec/09-errors-and-validation.md)、[10-manual-regression-test.md](spec/10-manual-regression-test.md)
-- 確認済みの事実: 現行の正常系回帰プロジェクトでは、結合・延長・クオンタイズ後に最終0秒字幕が残るケースがなく、`EXP-ZERO-DURATION`の実機確認ができない。一方、手作業で作成した開始・終了が同時刻のSRTを`SRTrack Object (fix)`から出力し、本文を保持した0秒字幕と`EXP-ZERO-DURATION`を実機確認した。
-- 未確定点: 本文を失わずに最終0秒字幕を発生させる、最小かつ他ケースへ影響しない回帰区間の具体的な構成。
-- 次の判断または確認: 回帰プロジェクトへ専用区間を追加し、本文付きの0秒字幕が出力され、`EXP-ZERO-DURATION`が一度だけ記録されることを確認する。
+- 確認済みの事実: 手作業で作成した開始・終了が同時刻のSRTを`SRTrack Object (fix)`から出力し、本文を保持した0秒字幕と`EXP-ZERO-DURATION`を実機確認した。異常系回帰プロジェクトへ、同じ入力を使う18〜21秒の専用区間を追加した。
+- 未確定点: 追加した専用区間が、焦点テストで本文付きの0秒字幕と`EXP-ZERO-DURATION`を再現するか。
+- 次の判断または確認: 異常系チェックリストE9を実機で確認する。
 
 ### TST-REGRESSION-PROCEDURE-001 回帰出力手順の集約
 
