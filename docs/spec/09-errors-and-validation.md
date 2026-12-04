@@ -119,19 +119,18 @@ Importerの識別子は、取込経路・処理段階・原因を表す。動画
 | `IMP-VIDEO-HANDLER-SCRIPT-PATH` | 動画ペア取込用の設定を準備できません。 | 動画は通常のドロップとして扱います。 |
 | `IMP-VIDEO-HANDLER-REJECTED` | 動画ペア取込を登録できません。 | 動画は通常のドロップとして扱います。 |
 | `IMP-SRT-HANDLER-GCMZDROPS-UNAVAILABLE` | GCMZDrops2を利用できません。 | GCMZDrops2を経由せずSRT取込を続けます。 |
-| `IMP-SRT-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込APIを利用できません。 | GCMZDrops2を経由せずSRT取込を続けます。 |
-| `IMP-SRT-HANDLER-SCRIPT-PATH` | SRT単体取込用の設定を準備できません。 | GCMZDrops2を経由せずSRT取込を続けます。 |
-| `IMP-SRT-HANDLER-REJECTED` | SRT単体取込を登録できません。 | GCMZDrops2を経由せずSRT取込を続けます。 |
-| `IMP-SRT-DURATION-FALLBACK` | SRTの終了時刻を読み取れません。 | 長さ1秒のオブジェクトとして配置しました。 |
+| `IMP-SRT-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込APIを利用できません。 | GCMZDrops2を経由せずSRT単体取込を続けます。 |
+| `IMP-SRT-HANDLER-SCRIPT-PATH` | SRT単体取込用の設定を準備できません。 | GCMZDrops2を経由せずSRT単体取込を続けます。 |
+| `IMP-SRT-HANDLER-REJECTED` | SRT単体取込を登録できません。 | GCMZDrops2を経由せずSRT単体取込を続けます。 |
+| `IMP-SRT-OBJECT-CREATED` | GCMZDrops2を経由せずSRTを単体で配置しました。 | 選択レイヤー・カーソル位置に配置されます。 |
+| `IMP-SRT-DURATION-FALLBACK` | SRTの終了時刻を読み取れません。 | 長さ1秒のオブジェクトとして生成しました。 |
 
 ##### 情報
 
 | コード | 起きたこと | SRTrackの対応 |
 | --- | --- | --- |
 | `IMP-VIDEO-HANDLER-REGISTERED` | 動画ペア取込を準備しました。 | 正常動作です。 |
-| `IMP-SRT-HANDLER-REGISTERED` | SRT単体取込を準備しました。 | 正常動作です。 |
-| `IMP-VIDEO-PAIR-CREATED` | 動画と同名のSRTをペアで配置しました。 | 正常動作です。 |
-| `IMP-SRT-OBJECT-CREATED` | SRTを単体で配置しました。 | 正常動作です。 |
+| `IMP-SRT-HANDLER-REGISTERED` | SRT単体取込を準備しました。 | 正常動作です。
 
 ## 9.3 一時診断の方針
 
