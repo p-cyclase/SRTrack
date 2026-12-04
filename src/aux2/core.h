@@ -531,9 +531,6 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
     bool active = false;
     double active_start = cursor;
     std::string active_text;
-    // What AviUtl2 is displaying at this point.  A wait keeps this text on
-    // screen, so the next cue starts with it instead of only the new suffix.
-    std::string displayed_text;
     auto finish = [&] {
         const int64_t start = static_cast<int64_t>(std::llround(active_start));
         const int64_t end = std::min<int64_t>(object_end, static_cast<int64_t>(std::llround(cursor)));
@@ -551,28 +548,22 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
             cursor += control.value * multiplier * 1000.0;
             if (control.type == 'c') {
                 finish();
-                displayed_text.clear();
                 visible_count = 0;
                 if (index + 1 < tokens.size() && tokens[index + 1].line_break) ++index;
                 continue;
             }
-            // During a wait the already displayed text remains on screen.
-            if (active) {
-                const int carried_visible_count = visible_count;
-                finish();
-                visible_count = carried_visible_count;
-            }
+            // A wait advances timing only.  It neither creates an SRT
+            // candidate nor changes the current candidate's body.
             continue;
         }
         if (cursor < object_end) {
             if (!active && !token.line_break && !token.output.empty()) {
                 active = true;
                 active_start = cursor;
-                active_text = displayed_text;
+                active_text.clear();
             }
             if (active) active_text += token.output;
             if (!token.line_break) {
-                displayed_text += token.output;
                 visible_count += token.visible_units;
                 if (speed > 0) cursor += token.visible_units * 1000.0 / speed;
             }

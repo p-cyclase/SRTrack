@@ -229,16 +229,15 @@ int main() {
   assert(sanitize_aviutl_text("A<not-a-control>B", true, true) == "A<not-a-control>B");
 
   // Timing controls advance one shared cursor but never create a cue per
-  // displayed character.  Wait keeps the already visible body on screen;
-  // clear creates a new subtitle boundary.
+  // displayed character. Wait does not create a subtitle boundary; only
+  // clear creates one.
   auto timed = build_timing_controlled_text("<r10>AB<c0.5>CD", 0, 10000, 0, true, true);
   assert(timed.size() == 2 && timed[0].start == 0 && timed[0].end == 700 && timed[0].text == "AB");
   assert(timed[1].start == 700 && timed[1].end == 10000 && timed[1].text == "CD");
   auto multiplied_clear = build_timing_controlled_text("<r10>AB<c*0.2>CD", 0, 10000, 0, true, true);
   assert(multiplied_clear.size() == 2 && multiplied_clear[0].end == 600 && multiplied_clear[1].start == 600);
   auto waited = build_timing_controlled_text("<r10>A<w1>B", 0, 10000, 0, true, true);
-  assert(waited.size() == 2 && waited[0].end == 1100 && waited[0].text == "A");
-  assert(waited[1].start == 1100 && waited[1].text == "AB");
+  assert(waited.size() == 1 && waited[0].start == 0 && waited[0].end == 10000 && waited[0].text == "AB");
   auto clear_to_empty = build_timing_controlled_text("<r10>AB<c>", 0, 10000, 0, true, true);
   assert(clear_to_empty.size() == 1 && clear_to_empty[0].end == 200);
   auto ignored_newline = build_timing_controlled_text("<r10>AB<c>\r\nCD", 0, 10000, 0, true, true);
@@ -246,18 +245,14 @@ int main() {
   // AviUtl2 counts ruby readings for timing, but the SRT representation may
   // retain or omit that reading independently.
   auto ruby_timed = build_timing_controlled_text("<r10>A</>漢<!>かん</>B<w*0.2>C", 0, 10000, 0, true, true);
-  assert(ruby_timed.size() == 2 && ruby_timed[0].end == 1500 && ruby_timed[0].text == "A漢（かん）B");
-  assert(ruby_timed[1].start == 1500 && ruby_timed[1].text == "A漢（かん）BC");
+  assert(ruby_timed.size() == 1 && ruby_timed[0].end == 10000 && ruby_timed[0].text == "A漢（かん）BC");
   auto ruby_removed = build_timing_controlled_text("<r10>A</>漢<!>かん</>B<w*0.2>C", 0, 10000, 0, false, true);
-  assert(ruby_removed.size() == 2 && ruby_removed[0].end == 1500 && ruby_removed[0].text == "A漢B");
-  assert(ruby_removed[1].start == 1500 && ruby_removed[1].text == "A漢BC");
+  assert(ruby_removed.size() == 1 && ruby_removed[0].end == 10000 && ruby_removed[0].text == "A漢BC");
   // Registered and unregistered named emoji both occupy one display character.
   auto emoji_timed = build_timing_controlled_text("<r10>A<&ハート><w*0.2>C", 0, 10000, 0, true, true);
-  assert(emoji_timed.size() == 2 && emoji_timed[0].end == 600 && emoji_timed[0].text == "A（ハート）");
-  assert(emoji_timed[1].start == 600 && emoji_timed[1].text == "A（ハート）C");
+  assert(emoji_timed.size() == 1 && emoji_timed[0].end == 10000 && emoji_timed[0].text == "A（ハート）C");
   auto emoji_removed = build_timing_controlled_text("<r10>A<&無効な文字列><w*0.2>C", 0, 10000, 0, true, false);
-  assert(emoji_removed.size() == 2 && emoji_removed[0].end == 600 && emoji_removed[0].text == "A");
-  assert(emoji_removed[1].start == 600 && emoji_removed[1].text == "AC");
+  assert(emoji_removed.size() == 1 && emoji_removed[0].end == 10000 && emoji_removed[0].text == "AC");
   bool text_after_object_end = false;
   auto truncated_timing = build_timing_controlled_text("A<w10>B", 0, 1000, 0, true, true, &text_after_object_end);
   assert(text_after_object_end && truncated_timing.size() == 1 && truncated_timing[0].text == "A");
