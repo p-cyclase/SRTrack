@@ -20,6 +20,11 @@
 - 既存の未コミット変更は利用者の作業として扱い、明示された範囲以外を混在・破棄・上書きしない。
 - 実装後は、可能な範囲で `build.cmd` と単体テストを実行する。AviUtl2 実機確認が必要な点は、未検証として明記する。
 
+### Windows ビルド手順
+
+- `build.cmd` は Visual Studio の `rc` と `cl` を使用する。通常の PowerShell から直接実行せず、Visual Studio の `VsDevCmd.bat` を読み込んだ同一の `cmd.exe` プロセス内で実行する。
+- ビルド結果を報告する前に、`Build and tests passed.` の出力、`out\\Plugin\\SRTrack\\SRTrack.aux2` の更新日時、単体テストの成功を確認する。`rc` または `cl` が見つからないだけでビルド失敗と結論づけない。
+
 ## PC・実機操作
 
 - Codex は AviUtl2 を含む PC アプリケーションの起動、画面操作、UI 自動化、プロジェクトの実機編集・保存を行わない。
