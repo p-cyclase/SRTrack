@@ -817,15 +817,17 @@ inline std::vector<TimedBlock> build_timeline(std::vector<Caption> captions, int
 }
 
 inline std::vector<TimedBlock> shift_timeline(const std::vector<TimedBlock>& blocks,
-                                               int64_t offset, size_t* omitted=nullptr) {
-    std::vector<TimedBlock> out; size_t n=0;
+                                               int64_t offset, size_t* omitted=nullptr,
+                                               size_t* clamped=nullptr) {
+    std::vector<TimedBlock> out; size_t n=0, c=0;
     for (auto block:blocks) {
         block.start+=offset; block.end+=offset;
         if(offset<0 && block.end<=0) { ++n; continue; }
-        block.start=std::max<int64_t>(0,block.start);
+        if(block.start<0) { ++c; block.start=0; }
         out.push_back(block);
     }
     if(omitted) *omitted=n;
+    if(clamped) *clamped=c;
     return out;
 }
 

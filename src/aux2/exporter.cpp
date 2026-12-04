@@ -176,6 +176,11 @@ static void show_export_result(HWND owner,const std::wstring& text,bool diagnost
  ExportResultDialogData data{&text,diagnostics};
  DialogBoxParamW(module_handle,MAKEINTRESOURCEW(105),owner,exporter_result_dialog,reinterpret_cast<LPARAM>(&data));
 }
+static void show_export_failure(HWND owner,size_t diagnostic_start){
+ MessageBoxW(owner,L"SRTファイルを出力できませんでした。",L"SRTrack Exporter",MB_ICONERROR);
+ const std::wstring message=L"出力できませんでした。\n\n診断内容:\n"+format_diagnostics_since(diagnostic_start);
+ show_export_result(owner,message,true);
+}
 static INT_PTR CALLBACK dialog(HWND h,UINT msg,WPARAM w,LPARAM lParam) {
  if(msg==WM_INITDIALOG){
   HWND tabs=GetDlgItem(h,exporter_tab_id);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<LPWSTR>(L"出力対象");SendMessageW(tabs,TCM_FIRST+62,0,reinterpret_cast<LPARAM>(&item));item.pszText=const_cast<LPWSTR>(L"字幕の整形");SendMessageW(tabs,TCM_FIRST+62,1,reinterpret_cast<LPARAM>(&item));
@@ -275,7 +280,7 @@ static void export_diagnostic(ExportDiagnostics& diagnostics,DiagnosticSeverity 
                 location?location->layer:-1,location?location->start:-1,location?location->end:-1);
 }
 static bool read_srt_source(EDIT_SECTION* edit,OBJECT_HANDLE object,const wchar_t* effect,const OBJECT_LAYER_FRAME& location,std::vector<SrtCaption>& parsed,ExportDiagnostics& diagnostics){
- std::string file_value;if(!get_object_item_string(edit,object,effect,L"SRT ファイル",file_value,false)){export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-SRT-PATH",L"SRT ファイルの設定を取得できません。",L"この Object を除外しました。",effect,&location);return false;}std::wstring file;if(!utf8_to_wide(file_value,file)||file.empty()){export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-SRT-PATH",L"SRT ファイルのパスが不正または未指定です。",L"この Object を除外しました。",effect,&location);return false;}std::string bytes;if(!read_file(file.c_str(),bytes)){export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-SRT-READ",L"指定された SRT ファイルを読み込めません。",L"この Object を除外しました。",effect,&location);return false;}size_t rejected=0;parsed=parse_srt(bytes,&rejected);if(rejected)export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-SRT-PARSE",L"SRT 内に読み取れない字幕区間があります。",L"読み取れた字幕だけを出力します。",effect,&location);return true;
+ std::string file_value;if(!get_object_item_string(edit,object,effect,L"SRT ファイル",file_value,false)){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-SRT-SETTING",L"SRTファイルの設定を取得できません。",L"該当オブジェクトを除外しました。",effect,&location);return false;}std::wstring file;if(!utf8_to_wide(file_value,file)||file.empty()){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-SRT-PATH",L"SRTファイルのパスが不正または未指定です。",L"該当オブジェクトを除外しました。",effect,&location);return false;}std::string bytes;if(!read_file(file.c_str(),bytes)){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-SRT-READ",L"指定された SRTファイルを読み込めません。",L"該当オブジェクトを除外しました。",effect,&location);return false;}size_t rejected=0;parsed=parse_srt(bytes,&rejected);if(rejected)export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-SRT-PARSE",L"SRT内に不正な字幕区間があります。",L"該当区間を除外しました。",effect,&location);return true;
 }
 struct UpperVideoSegment { OBJECT_HANDLE object=nullptr; OBJECT_LAYER_FRAME location{}; };
 struct SelectedVideoSegment { OBJECT_HANDLE object=nullptr; OBJECT_LAYER_FRAME location{}; int start=0,end=0; };
@@ -343,19 +348,18 @@ static bool build_video_timing_sections(EDIT_SECTION* edit,OBJECT_HANDLE object,
 }
 
 static void append_video_bound_srt(EDIT_SECTION* edit,OBJECT_HANDLE object,const OBJECT_LAYER_FRAME& location,const wchar_t* effect,const std::vector<SrtCaption>& parsed,int64_t source_duration,int rate,int scale,std::vector<SourceTimedCaption>& sources,size_t& order,ExportDiagnostics& diagnostics){
- if(location.layer<=0){export_diagnostic(diagnostics,DiagnosticSeverity::info,L"EXP-VIDEO-END",L"上側に参照可能な動画がないため字幕を終了しました。",L"該当区間は出力しません。",effect,&location);return;}
+ if(location.layer<=0){export_diagnostic(diagnostics,DiagnosticSeverity::info,L"EXP-VIDEO-MISSING",L"SRTrack Objectの上側に参照可能な動画オブジェクトがない区間があります。",L"該当区間を除外しました。",effect,&location);return;}
  const auto videos=collect_upper_video_segments(edit,location);
  const auto selected=select_nearest_upper_videos(videos,location);
  for(const auto& segment:selected){
   if(!segment.object){
-   const bool has_video_after=std::any_of(selected.begin(),selected.end(),[&segment](const SelectedVideoSegment& next){return next.start>=segment.end&&next.object!=nullptr;});
-   export_diagnostic(diagnostics,DiagnosticSeverity::info,has_video_after?L"EXP-VIDEO-GAP":L"EXP-VIDEO-END",L"上側に参照可能な動画がない区間では字幕を出力しません。",has_video_after?L"後続の動画から字幕処理を再開します。":L"該当区間は出力しません。",effect,&location);
+   export_diagnostic(diagnostics,DiagnosticSeverity::info,L"EXP-VIDEO-MISSING",L"SRTrack Objectの上側に参照可能な動画オブジェクトがない区間があります。",L"該当区間を除外しました。",effect,&location);
    continue;
   }
-  VideoPlayback playback;if(!read_video_playback(edit,segment.object,playback)){export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-VIDEO-PLAYBACK",L"参照動画の再生設定を取得できません。",L"該当区間を除外しました。",effect,&location);continue;}
-  if(playback.loop&&source_duration<=0){export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-LOOP-DURATION",L"ループ再生には全長が必要です。",L"該当区間を除外しました。",effect,&location);continue;}
+  VideoPlayback playback;if(!read_video_playback(edit,segment.object,playback)){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-VIDEO-PLAYBACK",L"参照動画の再生設定を取得できません。",L"該当区間を除外しました。",effect,&location);continue;}
+  if(playback.loop&&source_duration<=0){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-VIDEO-LOOP-DURATION",L"全長が不正です。ループ再生を処理できません。",L"該当区間を除外しました。",effect,&location);continue;}
   std::vector<VideoTimingSection> timing;
-  if(!build_video_timing_sections(edit,segment.object,segment.location,playback,rate,scale,timing)){export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-VIDEO-PLAYBACK",L"参照動画の再生設定を取得できません。",L"該当区間を除外しました。",effect,&location);continue;}
+  if(!build_video_timing_sections(edit,segment.object,segment.location,playback,rate,scale,timing)){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-VIDEO-PLAYBACK",L"参照動画の再生設定を取得できません。",L"該当区間を除外しました。",effect,&location);continue;}
   const bool midpoint_timing=timing.size()>1;
   bool first_output=true;
   for(const auto& section:timing){
@@ -379,8 +383,8 @@ static void append_video_bound_srt(EDIT_SECTION* edit,OBJECT_HANDLE object,const
  }
 }
 static void append_fixed_srt(EDIT_SECTION* edit,OBJECT_HANDLE object,const OBJECT_LAYER_FRAME& location,const wchar_t* effect,const std::vector<SrtCaption>& parsed,int64_t source_duration,int rate,int scale,std::vector<SourceTimedCaption>& sources,size_t& order,ExportDiagnostics& diagnostics){
- VideoPlayback playback;if(!read_fixed_playback(edit,object,effect,playback)){export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-FIX-PLAYBACK",L"fix Object の再生設定を取得できません。",L"この Object を除外しました。",effect,&location);return;}
- if(playback.loop&&source_duration<=0){export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-LOOP-DURATION",L"ループ再生には全長が必要です。",L"この Object を除外しました。",effect,&location);return;}
+ VideoPlayback playback;if(!read_fixed_playback(edit,object,effect,playback)){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-FIX-PLAYBACK",L"SRTrack Object (fix) の再生設定を取得できません。",L"該当オブジェクトを除外しました。",effect,&location);return;}
+ if(playback.loop&&source_duration<=0){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-FIX-LOOP-DURATION",L"全長が不正です。ループ再生を処理できません。",L"該当オブジェクトを除外しました。",effect,&location);return;}
  const int64_t scene_start=frame_milliseconds(location.start,rate,scale),scene_end=frame_milliseconds(location.end+1,rate,scale);
  auto mapped=map_video_bound_srt_segment(parsed,scene_start,scene_end,scene_start,int64_t(std::llround(playback.position*1000)),playback.speed/100,playback.loop,source_duration);
  for(auto& block:mapped)sources.push_back({block.start,block.end,std::move(block.text),location.layer,order++});
@@ -401,43 +405,43 @@ static void append_text_source(EDIT_SECTION* edit,OBJECT_HANDLE object,const OBJ
  if(get_object_item_string(edit,object,effect,L"表示速度",speed_value)){double parsed=0;if(parse_number(speed_value,parsed)&&parsed>=0)initial_speed=parsed;}
  bool text_after_object_end=false;
  auto blocks=build_timing_controlled_text(raw_text,start,end,initial_speed,settings.keep_ruby,settings.keep_emoji,&text_after_object_end);
- if(text_after_object_end)export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-TIMING-OBJECT-END",L"待機・表示速度の計算後、Object 終端より後に表示される本文があります。",L"動画上で表示されない終端後の本文は出力しません。",effect,&location);
+ if(text_after_object_end)export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-TIMING-OBJECT-END",L"待機・表示速度の計算後、表示がオブジェクト終端後となる区間があります。",L"該当区間を除外しました。",effect,&location);
  for(auto& block:blocks)if(!empty_text(block.text))sources.push_back({block.start,block.end,std::move(block.text),layer,order++});
 }
 static void export_subtitles(EDIT_SECTION* edit){
  const size_t diagnostic_start=snapshot_diagnostics().size();
- HWND owner=GetActiveWindow();if(!edit||!edit->info||edit->info->rate<=0||edit->info->scale<=0){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-SCENE-INFO",L"シーン情報を取得できません。",L"出力を中止しました。");MessageBoxW(owner,L"シーン情報を取得できません。",L"SRTrack Exporter",MB_ICONERROR);return;}
+ HWND owner=GetActiveWindow();if(!edit||!edit->info||edit->info->rate<=0||edit->info->scale<=0){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-SCENE-INFO",L"シーン情報を取得できません。",L"出力を中止しました。");show_export_failure(owner,diagnostic_start);return;}
  if(DialogBoxParamW(module_handle,MAKEINTRESOURCEW(101),owner,dialog,0)!=IDOK)return;
+ ExportDiagnostics diagnostics;
  std::set<int> layers;std::vector<std::wstring> missing;
  if(settings.all){for(int i=0;i<=edit->info->layer_max;++i)layers.insert(i);}
  else {parse_layers(settings.numbers,layers);auto names=split_names(settings.names);std::vector<bool> found(names.size(),false);
   for(int i=0;i<=edit->info->layer_max;++i){LPCWSTR name=edit->get_layer_name(i);if(!name)continue;for(size_t j=0;j<names.size();++j)if(names[j]==name){layers.insert(i);found[j]=true;}}
   for(size_t j=0;j<names.size();++j)if(!found[j])missing.push_back(names[j]);}
- if(!missing.empty()){std::wstring message=L"次のレイヤー名が見つかりませんでした。\n";for(const auto& n:missing)message+=L"・"+n+L"\n";message+=L"\n見つかった対象で続行しますか？";add_diagnostic(DiagnosticSeverity::warning,L"Exporter",L"EXP-LAYER-NOT-FOUND",L"指定されたレイヤー名が見つかりません。",L"見つかった対象だけで続行を確認します。");if(MessageBoxW(owner,message.c_str(),L"SRTrack Exporter",MB_YESNO|MB_ICONWARNING)!=IDYES)return;}
- if(!settings.range_all&&(edit->info->select_range_start<0||edit->info->select_range_end<edit->info->select_range_start)){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-RANGE-MISSING",L"フレーム範囲選択が指定されていません。",L"出力を中止しました。");MessageBoxW(owner,L"フレーム範囲選択を指定してください。",L"SRTrack Exporter",MB_ICONWARNING);return;}
- std::vector<SourceTimedCaption> sources;ExportDiagnostics diagnostics;size_t source_order=0,caption_count=0,srt_count=0;
- for(int layer:layers){int pos=0;while(pos<=edit->info->frame_max){auto obj=edit->find_object(layer,pos);if(!obj)break;auto loc=edit->get_object_layer_frame(obj);if(loc.layer!=layer||loc.end<pos||loc.end==INT_MAX){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-OBJECT-LOCATION",L"Object のタイムライン範囲を取得できません。",L"このレイヤーの以降の Object を確認できません。",L"",&loc);break;}
+ if(!missing.empty()){std::wstring message=L"次のレイヤー名が見つかりませんでした。\n";for(const auto& n:missing)message+=L"・"+n+L"\n";message+=L"\n見つかった対象で続行しますか？";if(MessageBoxW(owner,message.c_str(),L"SRTrack Exporter",MB_YESNO|MB_ICONWARNING)!=IDYES)return;export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-LAYER-NOT-FOUND",L"指定されたレイヤー名が見つかりません。",L"該当レイヤー名指定のみ無視しました。",L"");}
+ const bool range_available=edit->info->select_range_start>=0&&edit->info->select_range_end>=edit->info->select_range_start;
+ std::vector<SourceTimedCaption> sources;size_t source_order=0,caption_count=0,srt_count=0;
+ for(int layer:layers){int pos=0;while(pos<=edit->info->frame_max){auto obj=edit->find_object(layer,pos);if(!obj)break;auto loc=edit->get_object_layer_frame(obj);if(loc.layer!=layer||loc.end<pos||loc.end==INT_MAX){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-OBJECT-LOCATION",L"オブジェクトのタイムライン範囲を取得できません。",L"このレイヤーでは、該当オブジェクト以降を確認できませんでした。",L"",&loc);break;}
   const wchar_t* effect=nullptr;bool isdialogue=edit->count_object_effect(obj,L"セリフ準備@PSDToolKit")>0;const SrtrackEffect srtrack_effect=find_srtrack_effect(edit,obj);bool issrtrack=srtrack_effect.kind!=SrtrackObjectKind::none;
   if(isdialogue){if(settings.dialogue)effect=L"セリフ準備@PSDToolKit";}else if(settings.text&&edit->count_object_effect(obj,L"テキスト")>0)effect=L"テキスト";
-  if(effect){const size_t before=sources.size();append_text_source(edit,obj,loc,effect,layer,sources,source_order,diagnostics);if(sources.size()>before)++caption_count;else{std::string raw_text;if(!get_object_item_string(edit,obj,effect,L"テキスト",raw_text))export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-TEXT-READ",L"テキスト内容を取得できません。",L"この Object を除外しました。",effect,&loc);}}
+  if(effect){const size_t before=sources.size();append_text_source(edit,obj,loc,effect,layer,sources,source_order,diagnostics);if(sources.size()>before)++caption_count;else{std::string raw_text;if(!get_object_item_string(edit,obj,effect,L"テキスト",raw_text))export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-TEXT-READ",L"オブジェクトからテキスト情報を取得できません。",L"該当オブジェクトを除外しました。",effect,&loc);}}
   if(issrtrack&&settings.srtrack){
-   if(srtrack_effect.kind==SrtrackObjectKind::text){const size_t before=sources.size();if(!append_txt_source(edit,obj,loc,srtrack_effect.name,sources,source_order))export_diagnostic(diagnostics,DiagnosticSeverity::error,L"EXP-TXT-READ",L"txt Object のテキストを取得できません。",L"この Object を除外しました。",srtrack_effect.name,&loc);else if(sources.size()>before)++caption_count;}
+   if(srtrack_effect.kind==SrtrackObjectKind::text){const size_t before=sources.size();if(!append_txt_source(edit,obj,loc,srtrack_effect.name,sources,source_order))export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-TEXT-READ",L"オブジェクトからテキスト情報を取得できません。",L"該当オブジェクトを除外しました。",srtrack_effect.name,&loc);else if(sources.size()>before)++caption_count;}
    else {std::vector<SrtCaption> parsed;if(read_srt_source(edit,obj,srtrack_effect.name,loc,parsed,diagnostics)){int64_t source_duration=0;read_source_duration(edit,obj,srtrack_effect.name,source_duration);if(srtrack_effect.kind==SrtrackObjectKind::fix)append_fixed_srt(edit,obj,loc,srtrack_effect.name,parsed,source_duration,edit->info->rate,edit->info->scale,sources,source_order,diagnostics);else append_video_bound_srt(edit,obj,loc,srtrack_effect.name,parsed,source_duration,edit->info->rate,edit->info->scale,sources,source_order,diagnostics);++srt_count;}}
   }
   pos=loc.end+1;}}
   sources.erase(std::remove_if(sources.begin(),sources.end(),[](const SourceTimedCaption& source){return empty_text(source.text);}),sources.end());
-  if(sources.empty()){add_diagnostic(DiagnosticSeverity::warning,L"Exporter",L"EXP-CAPTION-EMPTY",L"字幕を取得できませんでした。",L"出力を中止しました。");MessageBoxW(owner,L"字幕を取得できませんでした。対象レイヤーとオブジェクトを確認してください。",L"SRTrack Exporter",MB_ICONWARNING);return;}
+  if(sources.empty()){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-CAPTION-EMPTY",L"字幕候補がありません。",L"出力を中止しました。");show_export_failure(owner,diagnostic_start);return;}
  int64_t offset=0,merge_duration=1000,extension_duration=1000,gap_completion=1000,round_interval=1000;parse_offset(settings.offset,offset);parse_offset(settings.merge_duration,merge_duration);parse_offset(settings.extension_duration,extension_duration);parse_offset(settings.gap_completion,gap_completion);parse_offset(settings.round_interval,round_interval);
- if(!settings.range_all){sources=clip_and_rebase_sources(sources,frame_milliseconds(edit->info->select_range_start,edit->info->rate,edit->info->scale),frame_milliseconds(edit->info->select_range_end+1,edit->info->rate,edit->info->scale));if(sources.empty()){add_diagnostic(DiagnosticSeverity::warning,L"Exporter",L"EXP-RANGE-EMPTY",L"選択したフレーム範囲に字幕候補がありません。",L"SRT を保存せず出力を中止しました。");MessageBoxW(owner,L"選択したフレーム範囲に字幕候補がありません。",L"SRTrack Exporter",MB_ICONWARNING);return;}}
- auto blocks=integrate_timeline(sources,settings.upper_layer_first ? SimultaneousOrder::upper_layer_first : SimultaneousOrder::lower_layer_first);blocks=merge_caption_blocks(blocks,merge_duration);blocks=extend_caption_blocks(std::move(blocks),extension_duration);blocks=fill_short_gaps(std::move(blocks),gap_completion);if(settings.round_timing&&round_interval>0)blocks=round_timeline_to_time_boxes(std::move(blocks),round_interval);size_t omitted=0;auto shifted=settings.offset_enabled?shift_timeline(blocks,offset,&omitted):std::move(blocks);const size_t zero_duration_count=static_cast<size_t>(std::count_if(shifted.begin(),shifted.end(),[](const TimedBlock& block){return block.start==block.end;}));auto output=render_srt(shifted);
- if(output.empty()){add_diagnostic(DiagnosticSeverity::warning,L"Exporter",L"EXP-OFFSET-EMPTY",L"オフセット適用後の字幕がありません。",L"出力を中止しました。");MessageBoxW(owner,L"オフセットを適用すると全ての字幕が動画開始前になるため、出力できません。",L"SRTrack Exporter",MB_ICONWARNING);return;}
+ if(!settings.range_all){if(!range_available){export_diagnostic(diagnostics,DiagnosticSeverity::info,L"EXP-RANGE-FALLBACK",L"フレーム範囲選択が指定されていますが、範囲を取得できません。",L"シーン全体を出力しました。",L"");}else{sources=clip_and_rebase_sources(sources,frame_milliseconds(edit->info->select_range_start,edit->info->rate,edit->info->scale),frame_milliseconds(edit->info->select_range_end+1,edit->info->rate,edit->info->scale));if(sources.empty()){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-RANGE-EMPTY",L"選択したフレーム範囲に字幕候補がありません。",L"出力を中止しました。");show_export_failure(owner,diagnostic_start);return;}}}
+ auto blocks=integrate_timeline(sources,settings.upper_layer_first ? SimultaneousOrder::upper_layer_first : SimultaneousOrder::lower_layer_first);blocks=merge_caption_blocks(blocks,merge_duration);blocks=extend_caption_blocks(std::move(blocks),extension_duration);blocks=fill_short_gaps(std::move(blocks),gap_completion);if(settings.round_timing&&round_interval>0)blocks=round_timeline_to_time_boxes(std::move(blocks),round_interval);size_t omitted=0,clamped=0;auto shifted=settings.offset_enabled?shift_timeline(blocks,offset,&omitted,&clamped):std::move(blocks);if(omitted>0)export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-OFFSET-OMIT",L"オフセットにより、終了時刻が動画開始前となる字幕があります。",L"該当字幕を除外しました。",L"");if(clamped>0)export_diagnostic(diagnostics,DiagnosticSeverity::info,L"EXP-OFFSET-CLAMP",L"オフセットにより、開始時刻が動画開始前となる字幕があります。",L"開始時刻を切り詰めて出力しました。",L"");const size_t zero_duration_count=static_cast<size_t>(std::count_if(shifted.begin(),shifted.end(),[](const TimedBlock& block){return block.start==block.end;}));auto output=render_srt(shifted);
+ if(output.empty()){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-OFFSET-EMPTY",L"オフセット適用後に字幕候補がありません。",L"出力を中止しました。");show_export_failure(owner,diagnostic_start);return;}
  wchar_t path[32768]=L"subtitles.srt";std::wstring suggested_path;if(suggested_srt_path(edit,suggested_path)&&suggested_path.size()<std::size(path))wcscpy_s(path,suggested_path.c_str());OPENFILENAMEW ofn{};ofn.lStructSize=sizeof(ofn);ofn.hwndOwner=owner;ofn.lpstrFilter=L"SRT 字幕 (*.srt)\0*.srt\0\0";ofn.lpstrFile=path;ofn.nMaxFile=32768;ofn.lpstrDefExt=L"srt";ofn.Flags=OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
- if(!GetSaveFileNameW(&ofn))return;if(!write_file(path,output)){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-FILE-WRITE",L"SRT ファイルを書き込めません。",L"出力を中止しました。");MessageBoxW(owner,L"ファイルの書き込みに失敗しました。",L"SRTrack Exporter",MB_ICONERROR);return;}if(zero_duration_count>0)export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-ZERO-DURATION",L"開始時刻と終了時刻が同じ字幕があります。",L"本文を保持したまま "+std::to_wstring(zero_duration_count)+L" 件を出力しました。",L"");
+ if(!GetSaveFileNameW(&ofn))return;if(!write_file(path,output)){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-FILE-WRITE",L"SRT ファイルを書き込めません。",L"出力を中止しました。");show_export_failure(owner,diagnostic_start);return;}if(zero_duration_count>0)export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-ZERO-DURATION",L"最終出力結果に0秒長の字幕があります。",L"除外せず出力しました。",L"");
  const std::wstring result=L"対象: "+std::to_wstring(caption_count+srt_count)+L" 件、字幕: "+std::to_wstring(shifted.size())+L" 件、開始前のため除外: "+std::to_wstring(omitted)+L" 件、エラー: "+std::to_wstring(diagnostics.errors)+L" 件、警告: "+std::to_wstring(diagnostics.warnings)+L" 件";
- const bool has_attention=diagnostics.errors>0||diagnostics.warnings>0;
- add_diagnostic(diagnostics.errors>0?DiagnosticSeverity::error:(diagnostics.warnings>0?DiagnosticSeverity::warning:DiagnosticSeverity::info),L"Exporter",L"EXP-EXPORT-COMPLETE",L"SRT の出力が完了しました。",result);
+ add_diagnostic(DiagnosticSeverity::info,L"Exporter",L"EXP-EXPORT-COMPLETE",L"SRTの出力が完了しました。",result);
  std::wstring msg=L"出力しました。\n"+result+L"\n\n"+path;
- if(has_attention)msg+=L"\n\n診断内容:\n"+format_diagnostics_since(diagnostic_start);
+ msg+=L"\n\n診断内容:\n"+format_diagnostics_since(diagnostic_start);
  show_export_result(owner,msg,true);
 }
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID){if(reason==DLL_PROCESS_ATTACH){module_handle=instance;initialize_importer(instance);}return TRUE;}
