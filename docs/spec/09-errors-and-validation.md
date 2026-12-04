@@ -105,31 +105,33 @@ Importerの識別子は、取込経路・処理段階・原因を表す。動画
 
 | コード | 起きたこと | SRTrackの対応 |
 | --- | --- | --- |
-| `IMP-SRT-DROP-CONTEXT` | SRT単体ドロップの情報を受け取れません。 | SRTは取り込まれませんでした。 |
-| `IMP-SRT-DROP-PATH` | SRTファイルの場所を確認できません。 | SRTは取り込まれませんでした。 |
-| `IMP-SRT-OBJECT-CREATE` | SRTを配置するためのObjectを作成できません。 | SRTは取り込まれませんでした。 |
+| `IMP-SRT-DROP-EDIT` | SRTの配置先を取得できません。 | SRTは取り込まれませんでした。 |
+| `IMP-SRT-DROP-FILE` | SRTファイルを取得できません。 | SRTは取り込まれませんでした。 |
+| `IMP-SRT-DROP-PATH` | SRTファイルのパスを確認できません。 | SRTは取り込まれませんでした。 |
+| `IMP-SRT-OBJECT-CREATE` | オブジェクトを作成できません。 | SRTは取り込まれませんでした。 |
 
 ##### 警告
 
 | コード | 起きたこと | SRTrackの対応 |
 | --- | --- | --- |
 | `IMP-VIDEO-HANDLER-GCMZDROPS-UNAVAILABLE` | GCMZDrops2を利用できません。 | 動画は通常のドロップとして扱います。 |
-| `IMP-VIDEO-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込連携を利用できません。 | 動画は通常のドロップとして扱います。 |
+| `IMP-VIDEO-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込APIを利用できません。 | 動画は通常のドロップとして扱います。 |
 | `IMP-VIDEO-HANDLER-SCRIPT-PATH` | 動画ペア取込用の設定を準備できません。 | 動画は通常のドロップとして扱います。 |
 | `IMP-VIDEO-HANDLER-REJECTED` | 動画ペア取込を登録できません。 | 動画は通常のドロップとして扱います。 |
-| `IMP-SRT-HANDLER-GCMZDROPS-UNAVAILABLE` | GCMZDrops2を利用できません。 | SRTをSRTrack Objectとして配置します。 |
-| `IMP-SRT-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込連携を利用できません。 | SRTをSRTrack Objectとして配置します。 |
-| `IMP-SRT-HANDLER-SCRIPT-PATH` | SRT単体取込用の設定を準備できません。 | SRTをSRTrack Objectとして配置します。 |
-| `IMP-SRT-HANDLER-REJECTED` | SRT単体取込を登録できません。 | SRTをSRTrack Objectとして配置します。 |
-| `IMP-SRT-DURATION-FALLBACK` | SRTの終了時刻を読み取れません。 | 長さ1秒のSRTrack Objectとして配置しました。内容はPreviewまたはExporterで確認してください。 |
+| `IMP-SRT-HANDLER-GCMZDROPS-UNAVAILABLE` | GCMZDrops2を利用できません。 | GCMZDrops2を経由せずSRT取込を続けます。 |
+| `IMP-SRT-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込APIを利用できません。 | GCMZDrops2を経由せずSRT取込を続けます。 |
+| `IMP-SRT-HANDLER-SCRIPT-PATH` | SRT単体取込用の設定を準備できません。 | GCMZDrops2を経由せずSRT取込を続けます。 |
+| `IMP-SRT-HANDLER-REJECTED` | SRT単体取込を登録できません。 | GCMZDrops2を経由せずSRT取込を続けます。 |
+| `IMP-SRT-DURATION-FALLBACK` | SRTの終了時刻を読み取れません。 | 長さ1秒のオブジェクトとして配置しました。 |
 
 ##### 情報
 
 | コード | 起きたこと | SRTrackの対応 |
 | --- | --- | --- |
-| `IMP-VIDEO-HANDLER-REGISTERED` | 動画ペア取込を利用できるようになりました。 | 次回以降の動画ドロップで利用します。 |
-| `IMP-SRT-HANDLER-REGISTERED` | SRT単体取込を利用できるようになりました。 | 次回以降のSRT単体ドロップで利用します。 |
-| `IMP-SRT-OBJECT-CREATED` | SRTをSRTrack Objectとして配置しました。 | 指定したレイヤーと時刻に配置しました。 |
+| `IMP-VIDEO-HANDLER-REGISTERED` | 動画ペア取込を準備しました。 | 正常動作です。 |
+| `IMP-SRT-HANDLER-REGISTERED` | SRT単体取込を準備しました。 | 正常動作です。 |
+| `IMP-VIDEO-PAIR-CREATED` | 動画と同名のSRTをペアで配置しました。 | 正常動作です。 |
+| `IMP-SRT-OBJECT-CREATED` | SRTを単体で配置しました。 | 正常動作です。 |
 
 ## 9.3 一時診断の方針
 
