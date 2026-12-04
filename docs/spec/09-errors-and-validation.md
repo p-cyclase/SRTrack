@@ -99,29 +99,37 @@ Importerは`IMP-`で始まる識別子を用いる。取込ハンドラーの登
 
 #### Importer
 
+Importerの識別子は、取込経路・処理段階・原因を表す。動画ペア取込とSRT単体取込のハンドラー登録は、それぞれ独立した経路として記録する。GCMZDrops2経由の登録に失敗しても、動画は通常のドロップとして扱い、SRT単体はSRTrack Objectとして配置できるため、登録失敗は警告とする。同じ識別子をObject作成の成功と失敗に共用しない。
+
 ##### エラー
 
-| コード | 診断文 | 処理結果 |
+| コード | 起きたこと | SRTrackの対応 |
 | --- | --- | --- |
-| `IMP-SRT-INPUT` | SRT 単体ドロップの入力情報を取得できません。 | Object を作成しませんでした。 |
-| `IMP-SRT-PATH` | SRT ファイルのパスを安全に扱えません。 | Object を作成しませんでした。 |
-| `IMP-SRT-CREATE` | SRT 用 Object を作成できません。 | 通常入力へは委譲できませんでした。 |
+| `IMP-SRT-DROP-CONTEXT` | SRT単体ドロップの情報を受け取れません。 | SRTは取り込まれませんでした。 |
+| `IMP-SRT-DROP-PATH` | SRTファイルの場所を確認できません。 | SRTは取り込まれませんでした。 |
+| `IMP-SRT-OBJECT-CREATE` | SRTを配置するためのObjectを作成できません。 | SRTは取り込まれませんでした。 |
 
 ##### 警告
 
-| コード | 診断文 | 処理結果 |
+| コード | 起きたこと | SRTrackの対応 |
 | --- | --- | --- |
-| `IMP-HANDLER-REGISTER` | 動画ペア取込ハンドラーを登録できません。／GCMZDrops2 の公開ハンドラー API を取得できません。／GCMZDrops2 用スクリプトの場所を取得できません。 | 通常の動画ドロップへ委ねます。 |
-| `IMP-SRT-HANDLER-REGISTER` | SRT 単体取込ハンドラーを登録できません。／GCMZDrops2 の公開ハンドラー API を取得できません。／GCMZDrops2 用スクリプトの場所を取得できません。 | SRT 単体取込は SDK の直接配置へフォールバックします。 |
-| `IMP-SRT-DURATION-FALLBACK` | SRT の終了時刻を取得できないため、1秒の仮長で Object を作成しました。 | Preview または Exporter で内容を確認してください。 |
+| `IMP-VIDEO-HANDLER-GCMZDROPS-UNAVAILABLE` | GCMZDrops2を利用できません。 | 動画は通常のドロップとして扱います。 |
+| `IMP-VIDEO-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込連携を利用できません。 | 動画は通常のドロップとして扱います。 |
+| `IMP-VIDEO-HANDLER-SCRIPT-PATH` | 動画ペア取込用の設定を準備できません。 | 動画は通常のドロップとして扱います。 |
+| `IMP-VIDEO-HANDLER-REJECTED` | 動画ペア取込を登録できません。 | 動画は通常のドロップとして扱います。 |
+| `IMP-SRT-HANDLER-GCMZDROPS-UNAVAILABLE` | GCMZDrops2を利用できません。 | SRTをSRTrack Objectとして配置します。 |
+| `IMP-SRT-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込連携を利用できません。 | SRTをSRTrack Objectとして配置します。 |
+| `IMP-SRT-HANDLER-SCRIPT-PATH` | SRT単体取込用の設定を準備できません。 | SRTをSRTrack Objectとして配置します。 |
+| `IMP-SRT-HANDLER-REJECTED` | SRT単体取込を登録できません。 | SRTをSRTrack Objectとして配置します。 |
+| `IMP-SRT-DURATION-FALLBACK` | SRTの終了時刻を読み取れません。 | 長さ1秒のSRTrack Objectとして配置しました。内容はPreviewまたはExporterで確認してください。 |
 
 ##### 情報
 
-| コード | 診断文 | 処理結果 |
+| コード | 起きたこと | SRTrackの対応 |
 | --- | --- | --- |
-| `IMP-HANDLER-REGISTERED` | 動画ペア取込ハンドラーを登録しました。 | 次回以降の動画ドロップで利用します。 |
-| `IMP-SRT-HANDLER-REGISTERED` | SRT 単体取込ハンドラーを登録しました。 | 終了時刻を取得できる SRT は通常ドロップで利用します。 |
-| `IMP-SRT-CREATE` | SRT 単体ドロップから Object を作成しました。 | SRTrack で取り込みました。 |
+| `IMP-VIDEO-HANDLER-REGISTERED` | 動画ペア取込を利用できるようになりました。 | 次回以降の動画ドロップで利用します。 |
+| `IMP-SRT-HANDLER-REGISTERED` | SRT単体取込を利用できるようになりました。 | 次回以降のSRT単体ドロップで利用します。 |
+| `IMP-SRT-OBJECT-CREATED` | SRTをSRTrack Objectとして配置しました。 | 指定したレイヤーと時刻に配置しました。 |
 
 ## 9.3 一時診断の方針
 
