@@ -11,15 +11,15 @@
 
 ## 基準出力
 
-初期設定でシーン全体を出力します。出力は継続し、結果モーダルにはエラー2件・警告1件を含む診断詳細が表示されます。SRTには `FIX-A`、`PARTIAL-VALID`、`DIAG-TXT` が含まれます。
+初期設定でシーン全体を出力します。出力は継続し、結果モーダルには警告3件・エラー0件を含む診断詳細が表示されます。SRTには `FIX-A`、`PARTIAL-VALID`、`DIAG-TXT` が含まれます。
 
 | 区間 | ケース | 主な診断 |
 | --- | --- | --- |
-| 0〜3秒 | 正常なfix Object | なし |
-| 3〜6秒 | 存在しないSRT | `EXP-SRT-READ` エラー |
+| 0〜3秒 | 正常なSRTrack Object (fix) | なし |
+| 3〜6秒 | 存在しないSRT | `EXP-SRT-READ` 警告 |
 | 6〜9秒 | 一部壊れたSRT | `EXP-SRT-PARSE` 警告 |
-| 9〜12秒 | ループ動画と `D=0` | `EXP-LOOP-DURATION` エラー |
-| 12〜15秒 | 上側に動画なし | `EXP-VIDEO-END` 情報 |
+| 9〜12秒 | ループ動画と `全長 D=0` | `EXP-VIDEO-LOOP-DURATION` 警告 |
+| 12〜15秒 | 上側に動画なし | `EXP-VIDEO-MISSING` 情報 |
 | 15〜18秒 | txt Object | なし |
 
 詳細な操作は [checklist.md](checklist.md) を参照してください。
