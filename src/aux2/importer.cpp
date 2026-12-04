@@ -161,15 +161,20 @@ int one_second_frames(const EDIT_INFO* info) {
 }
 
 void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
-  if (!edit || !edit->info || !file) {
-    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-INPUT",
-                   L"SRT 単体ドロップの入力情報を取得できません。", L"Object を作成しませんでした。");
+  if (!edit || !edit->info) {
+    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-DROP-EDIT",
+                   L"SRTの配置先を取得できません。", L"SRTは取り込まれませんでした。");
+    return;
+  }
+  if (!file) {
+    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-DROP-FILE",
+                   L"SRTファイルを取得できません。", L"SRTは取り込まれませんでした。");
     return;
   }
   std::string path = wide_to_utf8(file);
   if (path.empty() || path.find_first_of("\r\n") != std::string::npos) {
-    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-PATH",
-                   L"SRT ファイルのパスを安全に扱えません。", L"Object を作成しませんでした。");
+    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-DROP-PATH",
+                   L"SRTファイルのパスを確認できません。", L"SRTは取り込まれませんでした。");
     return;
   }
   bool has_usable_end = false;
@@ -181,8 +186,8 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
   OBJECT_HANDLE object = edit->create_object(effect, edit->info->layer,
                                               edit->info->frame, length);
   if (!object) {
-    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-CREATE",
-                   L"SRT 用 Object を作成できません。", L"通常入力へは委譲できませんでした。",
+    add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-OBJECT-CREATE",
+                   L"オブジェクトを作成できません。", L"SRTは取り込まれませんでした。",
                    effect, edit->info->layer, edit->info->frame,
                    edit->info->frame + length - 1);
     return;
@@ -198,13 +203,14 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
   if (!has_usable_end) {
     add_diagnostic(DiagnosticSeverity::warning, L"Importer",
                    L"IMP-SRT-DURATION-FALLBACK",
-                   L"SRT の終了時刻を取得できないため、1秒の仮長で Object を作成しました。",
-                   L"Preview または Exporter で内容を確認してください。", effect,
+                   L"SRTの終了時刻を読み取れません。",
+                   L"長さ1秒のオブジェクトとして生成しました。", effect,
                    edit->info->layer, edit->info->frame,
                    edit->info->frame + length - 1);
   }
-  add_diagnostic(DiagnosticSeverity::info, L"Importer", L"IMP-SRT-CREATE",
-                 L"SRT 単体ドロップから Object を作成しました。", L"SRTrack で取り込みました。",
+  add_diagnostic(DiagnosticSeverity::warning, L"Importer", L"IMP-SRT-OBJECT-CREATED",
+                 L"GCMZDrops2を経由せずSRTを単体で配置しました。",
+                 L"選択レイヤー・カーソル位置に配置されます。",
                  effect, edit->info->layer, edit->info->frame,
                  edit->info->frame + length - 1);
 }
@@ -366,56 +372,80 @@ bool get_script_path(wchar_t* path, DWORD capacity, const wchar_t* script_name) 
   return true;
 }
 
+struct HandlerRegistrationDiagnostics {
+  const wchar_t* success_code;
+  const wchar_t* gcmzdrops_unavailable_code;
+  const wchar_t* api_unavailable_code;
+  const wchar_t* script_path_code;
+  const wchar_t* rejected_code;
+  const wchar_t* success_message;
+  const wchar_t* script_path_message;
+  const wchar_t* rejected_message;
+  const wchar_t* gcmzdrops_unavailable_result;
+  const wchar_t* fallback_result;
+};
+
 bool register_handler_script(const wchar_t* script_name, bool& registered,
-                             const wchar_t* success_code, const wchar_t* failure_code,
-                             const wchar_t* success_message, const wchar_t* failure_message,
-                             const wchar_t* success_result, const wchar_t* failure_result) {
+                             const HandlerRegistrationDiagnostics& diagnostics) {
   if (registered) return true;
   const HMODULE gcmz = GetModuleHandleW(L"GCMZDrops.aux2");
   if (!gcmz) {
-    add_diagnostic(DiagnosticSeverity::warning, L"Importer", failure_code,
-                   failure_message, failure_result);
+    add_diagnostic(DiagnosticSeverity::warning, L"Importer",
+                   diagnostics.gcmzdrops_unavailable_code,
+                   L"GCMZDrops2を利用できません。",
+                   diagnostics.gcmzdrops_unavailable_result);
     return false;
   }
   const auto add_handler = reinterpret_cast<AddHandlerScriptFile>(
       GetProcAddress(gcmz, "AddHandlerScriptFile"));
   if (!add_handler) {
-    add_diagnostic(DiagnosticSeverity::warning, L"Importer", failure_code,
-                   L"GCMZDrops2 の公開ハンドラー API を取得できません。", failure_result);
+    add_diagnostic(DiagnosticSeverity::warning, L"Importer",
+                   diagnostics.api_unavailable_code,
+                   L"GCMZDrops2の取込APIを利用できません。", diagnostics.fallback_result);
     return false;
   }
   wchar_t script_path[32768];
   if (!get_script_path(script_path, _countof(script_path), script_name)) {
-    add_diagnostic(DiagnosticSeverity::error, L"Importer", failure_code,
-                   L"GCMZDrops2 用スクリプトの場所を取得できません。", failure_result);
+    add_diagnostic(DiagnosticSeverity::warning, L"Importer", diagnostics.script_path_code,
+                   diagnostics.script_path_message, diagnostics.fallback_result);
     return false;
   }
   registered = add_handler(script_path);
   add_diagnostic(registered ? DiagnosticSeverity::info : DiagnosticSeverity::warning,
-                 L"Importer", registered ? success_code : failure_code,
-                 registered ? success_message : failure_message,
-                 registered ? success_result : failure_result);
+                 L"Importer", registered ? diagnostics.success_code : diagnostics.rejected_code,
+                 registered ? diagnostics.success_message : diagnostics.rejected_message,
+                 registered ? L"正常動作です。" : diagnostics.fallback_result);
   return registered;
 }
 
 void register_video_handler_script() {
   register_handler_script(L"SRTrack.lua", video_handler_registered,
-                          L"IMP-HANDLER-REGISTERED", L"IMP-HANDLER-REGISTER",
-                          L"動画ペア取込ハンドラーを登録しました。",
-                          L"動画ペア取込ハンドラーを登録できません。",
-                          L"次回以降の動画ドロップで利用します。",
-                          L"通常の動画ドロップへ委ねます。");
+                          {L"IMP-VIDEO-HANDLER-REGISTERED",
+                           L"IMP-VIDEO-HANDLER-GCMZDROPS-UNAVAILABLE",
+                           L"IMP-VIDEO-HANDLER-API-UNAVAILABLE",
+                           L"IMP-VIDEO-HANDLER-SCRIPT-PATH",
+                           L"IMP-VIDEO-HANDLER-REJECTED",
+                           L"動画ペア取込を準備しました。",
+                           L"動画ペア取込用の設定を準備できません。",
+                           L"動画ペア取込を登録できません。",
+                           L"動画は通常のドロップとして扱います。",
+                           L"動画は通常のドロップとして扱います。"});
 }
 
 void register_srt_handler_script() {
   const wchar_t* script_name = importer_settings.fix ? L"SRTrackSrtFix.lua"
                                                        : L"SRTrackSrt.lua";
   register_handler_script(script_name, srt_handler_registered,
-                          L"IMP-SRT-HANDLER-REGISTERED", L"IMP-SRT-HANDLER-REGISTER",
-                          L"SRT 単体取込ハンドラーを登録しました。",
-                          L"SRT 単体取込ハンドラーを登録できません。",
-                          L"終了時刻を取得できる SRT は通常ドロップで利用します。",
-                          L"SRT 単体取込は SDK の直接配置へフォールバックします。");
+                          {L"IMP-SRT-HANDLER-REGISTERED",
+                           L"IMP-SRT-HANDLER-GCMZDROPS-UNAVAILABLE",
+                           L"IMP-SRT-HANDLER-API-UNAVAILABLE",
+                           L"IMP-SRT-HANDLER-SCRIPT-PATH",
+                           L"IMP-SRT-HANDLER-REJECTED",
+                           L"SRT単体取込を準備しました。",
+                           L"SRT単体取込用の設定を準備できません。",
+                           L"SRT単体取込を登録できません。",
+                           L"GCMZDrops2を経由せずSRT取込を続けます。",
+                           L"GCMZDrops2を経由せずSRT取込を続けます。"});
 }
 
 }  // namespace
