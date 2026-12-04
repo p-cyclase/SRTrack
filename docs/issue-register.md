@@ -63,11 +63,11 @@
 
 ### IMP-FALLBACK-001 SRT単体取込のGCMZDrops2／SDKフォールバック
 
-- 状態: 確認待ち
+- 状態: 完了
 - 関連仕様: [06-importer.md](spec/06-importer.md)、[08-settings.md](spec/08-settings.md)
-- 確認済みの事実: GCMZDrops2経由では、終了時刻の有無を問わずSRT単体をドロップ位置付近へ配置する実装を利用者が確認した。終了時刻を取得できない場合は1秒の仮長でObjectを作成する。fix設定も確認済みである。
-- 未確定点: GCMZDrops2を利用できない環境で、SDK経路が終了時刻あり／なしのSRT単体をともに作成し、仮長時に `IMP-SRT-DURATION-FALLBACK` を記録するか。
-- 次の判断または確認: GCMZDrops2を無効にした環境で、SRT単体ドロップを確認する。
+- 確認済みの事実: GCMZDrops2経由では、終了時刻の有無を問わずSRT単体をドロップ位置付近へ配置する実装を確認した。GCMZDrops2を無効にした実機環境でも、SDK経路は終了時刻30秒のSRTを0〜899フレームのObjectとして、終了時刻を持たないSRTを0〜29フレームの1秒Objectとして配置した。後者では`全長 D`が`0`となり、`IMP-SRT-DURATION-FALLBACK`と`IMP-SRT-OBJECT-CREATED`を記録した。
+- 未確定点: なし。
+- 次の判断または確認: なし。
 
 ### IMP-DURATION-001 SRT単体取込の仮長
 
