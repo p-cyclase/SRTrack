@@ -160,10 +160,16 @@ struct ExportResultDialogData {
 };
 static HWND export_result_srt_page;
 static HWND export_result_diagnostic_page;
-static std::wstring windows_newlines(const std::wstring& input){
- std::wstring output;output.reserve(input.size()*2);
- for(size_t i=0;i<input.size();++i){if(input[i]==L'\n'&&(i==0||input[i-1]!=L'\r'))output+=L'\r';output+=input[i];}
- return output;
+static void set_result_list(HWND list,const std::wstring& text){
+ SendMessageW(list,LB_RESETCONTENT,0,0);
+ size_t start=0;
+ while(start<text.size()){
+  size_t end=text.find(L'\n',start);if(end==std::wstring::npos)end=text.size();
+  size_t line_end=end;if(line_end>start&&text[line_end-1]==L'\r')--line_end;
+  const std::wstring line=text.substr(start,line_end-start);
+  SendMessageW(list,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(line.c_str()));
+  if(end==text.size())break;start=end+1;
+ }
 }
 static void show_export_result_tab(HWND h,int tab){
  const auto* data=reinterpret_cast<const ExportResultDialogData*>(GetWindowLongPtrW(h,GWLP_USERDATA));
@@ -171,15 +177,13 @@ static void show_export_result_tab(HWND h,int tab){
  const bool saved=data&&data->srt_text&&data->output_path;
  ShowWindow(export_result_srt_page,show_srt?SW_SHOW:SW_HIDE);
  ShowWindow(export_result_diagnostic_page,show_srt?SW_HIDE:SW_SHOW);
+ EnableWindow(GetDlgItem(h,3003),saved);
  if(show_srt){
-  const std::wstring status=saved?L"保存先: "+*data->output_path:L"SRTは出力されませんでした。";
-  SetWindowTextW(GetDlgItem(export_result_srt_page,3004),status.c_str());
-  const std::wstring text=saved?windows_newlines(*data->srt_text):L"";
-  SetWindowTextW(GetDlgItem(export_result_srt_page,3001),text.c_str());
-  EnableWindow(GetDlgItem(export_result_srt_page,3003),saved);
+  const std::wstring text=saved?*data->srt_text:L"SRTは出力されませんでした。";
+  set_result_list(GetDlgItem(export_result_srt_page,3001),text);
  }else{
-  const std::wstring text=data&&data->diagnostic_text?windows_newlines(*data->diagnostic_text):L"";
-  SetWindowTextW(GetDlgItem(export_result_diagnostic_page,3001),text.c_str());
+  const std::wstring text=data&&data->diagnostic_text?*data->diagnostic_text:L"";
+  set_result_list(GetDlgItem(export_result_diagnostic_page,3001),text);
  }
 }
 static INT_PTR CALLBACK exporter_result_page(HWND page,UINT msg,WPARAM w,LPARAM l){
@@ -190,7 +194,7 @@ static INT_PTR CALLBACK exporter_result_dialog(HWND h,UINT msg,WPARAM w,LPARAM l
  if(msg==WM_INITDIALOG){
   SetWindowLongPtrW(h,GWLP_USERDATA,l);
   HWND tabs=GetDlgItem(h,3000);TCITEMW item{};item.mask=TCIF_TEXT;
-  item.pszText=const_cast<LPWSTR>(L"出力されたSRT");SendMessageW(tabs,TCM_INSERTITEMW,0,reinterpret_cast<LPARAM>(&item));
+  item.pszText=const_cast<LPWSTR>(L"出力結果");SendMessageW(tabs,TCM_INSERTITEMW,0,reinterpret_cast<LPARAM>(&item));
   item.pszText=const_cast<LPWSTR>(L"診断ログ");SendMessageW(tabs,TCM_INSERTITEMW,1,reinterpret_cast<LPARAM>(&item));
   export_result_srt_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(108),h,exporter_result_page,0);
   export_result_diagnostic_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(109),h,exporter_result_page,0);
