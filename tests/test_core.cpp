@@ -242,6 +242,15 @@ int main() {
   assert(clear_to_empty.size() == 1 && clear_to_empty[0].end == 200);
   auto ignored_newline = build_timing_controlled_text("<r10>AB<c>\r\nCD", 0, 10000, 0, true, true);
   assert(ignored_newline.size() == 2 && ignored_newline[1].start == 200 && ignored_newline[1].text == "CD");
+  // Export-only decorations are applied to every clear-delimited caption and
+  // contribute to the timing calculation without being parsed as controls.
+  const TimingTextDecoration dialogue_quote{"みもり「", "」"};
+  auto decorated = build_timing_controlled_text("<r10>A<c0.5>B", 0, 10000, 0, true, true, nullptr, &dialogue_quote);
+  assert(decorated.size() == 2 && decorated[0].start == 0 && decorated[0].end == 1100 && decorated[0].text == "みもり「A」");
+  assert(decorated[1].start == 1100 && decorated[1].text == "みもり「B」");
+  const TimingTextDecoration literal_id{"<c>：", ""};
+  auto literal_decoration = build_timing_controlled_text("<r10>A", 0, 10000, 0, true, true, nullptr, &literal_id);
+  assert(literal_decoration.size() == 1 && literal_decoration[0].text == "<c>：A");
   // AviUtl2 counts ruby readings for timing, but the SRT representation may
   // retain or omit that reading independently.
   auto ruby_timed = build_timing_controlled_text("<r10>A</>漢<!>かん</>B<w*0.2>C", 0, 10000, 0, true, true);

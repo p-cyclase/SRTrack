@@ -433,12 +433,29 @@ inline size_t utf8_character_size(const std::string& value, size_t index) {
     return 1;
 }
 
+inline int visible_text_units(const std::string& value) {
+    int units = 0;
+    for (size_t index = 0; index < value.size();) {
+        if (value[index] != '\r' && value[index] != '\n') ++units;
+        index += utf8_character_size(value, index);
+    }
+    return units;
+}
+
 struct TimingInputToken {
     bool is_control = false;
     TextTimingControl control{};
     std::string output;
     int visible_units = 0;
     bool line_break = false;
+};
+
+// Output-only text added around a timing-controlled caption. This stays
+// outside AviUtl2 control parsing, so a character ID such as "<c>" is output
+// literally instead of changing the timing flow.
+struct TimingTextDecoration {
+    std::string prefix;
+    std::string suffix;
 };
 
 inline void append_timing_input_tokens(const std::string& input, bool keep_ruby,
@@ -520,7 +537,8 @@ inline void append_timing_input_tokens(const std::string& input, bool keep_ruby,
 inline std::vector<TimedBlock> build_timing_controlled_text(
     const std::string& source, int64_t object_start, int64_t object_end,
     double initial_speed, bool keep_ruby, bool keep_emoji,
-    bool* text_after_object_end = nullptr) {
+    bool* text_after_object_end = nullptr,
+    const TimingTextDecoration* decoration = nullptr) {
     std::vector<TimedBlock> output;
     if (object_end <= object_start) return output;
     std::vector<TimingInputToken> tokens;
@@ -531,7 +549,15 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
     bool active = false;
     double active_start = cursor;
     std::string active_text;
+    const std::string prefix = decoration ? decoration->prefix : std::string{};
+    const std::string suffix = decoration ? decoration->suffix : std::string{};
+    const int prefix_units = visible_text_units(prefix);
+    const int suffix_units = visible_text_units(suffix);
     auto finish = [&] {
+        if (active && !active_text.empty()) {
+            active_text += suffix;
+            if (speed > 0) cursor += suffix_units * 1000.0 / speed;
+        }
         const int64_t start = static_cast<int64_t>(std::llround(active_start));
         const int64_t end = std::min<int64_t>(object_end, static_cast<int64_t>(std::llround(cursor)));
         if (active && !active_text.empty() && end >= start) output.push_back({start, end, active_text});
@@ -560,7 +586,11 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
             if (!active && !token.line_break && !token.output.empty()) {
                 active = true;
                 active_start = cursor;
-                active_text.clear();
+                active_text = prefix;
+                // Include both sides of the resulting caption in
+                // multiplier-based waits. The suffix is appended at finish.
+                visible_count = prefix_units + suffix_units;
+                if (speed > 0) cursor += prefix_units * 1000.0 / speed;
             }
             if (active) active_text += token.output;
             if (!token.line_break) {
