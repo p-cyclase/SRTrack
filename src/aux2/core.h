@@ -640,7 +640,8 @@ inline std::vector<SourceTimedCaption> clip_and_rebase_sources(
 }
 
 inline std::vector<TimedBlock> merge_caption_blocks(const std::vector<TimedBlock>& raw,
-                                                     int64_t merge_duration_ms) {
+                                                     int64_t merge_duration_ms,
+                                                     const std::string& separator = {}) {
     std::vector<TimedBlock> out;
     for (size_t i = 0; i < raw.size();) {
         TimedBlock block = raw[i++];
@@ -649,6 +650,7 @@ inline std::vector<TimedBlock> merge_caption_blocks(const std::vector<TimedBlock
         const int64_t merge_boundary = block.start + merge_duration_ms;
         while (block.end - block.start <= merge_duration_ms &&
                i < raw.size() && raw[i].start <= merge_boundary) {
+            block.text += separator;
             block.text += raw[i].text;
             block.end = raw[i++].end;
         }
@@ -692,7 +694,8 @@ inline std::vector<TimedBlock> fill_short_gaps(std::vector<TimedBlock> blocks,
 // boundary becomes one long box.  The caller applies the global offset after
 // this finalization step.
 inline std::vector<TimedBlock> round_timeline_to_time_boxes(
-    std::vector<TimedBlock> blocks, int64_t interval_ms) {
+    std::vector<TimedBlock> blocks, int64_t interval_ms,
+    const std::string& separator = {}) {
     if (interval_ms <= 0) return blocks;
 
     std::stable_sort(blocks.begin(), blocks.end(), [](const TimedBlock& a, const TimedBlock& b) {
@@ -719,11 +722,15 @@ inline std::vector<TimedBlock> round_timeline_to_time_boxes(
         const int64_t start = box_start(first.start);
         const int64_t end = start + interval_ms;
         std::string text;
+        auto append_text = [&](const std::string& next) {
+            if (!text.empty()) text += separator;
+            text += next;
+        };
         bool emitted_long_box = false;
         while (index < blocks.size() && blocks[index].start < end) {
             TimedBlock& block = blocks[index];
             if (block.end <= end) {
-                text += block.text;
+                append_text(block.text);
                 ++index;
                 continue;
             }
@@ -732,7 +739,7 @@ inline std::vector<TimedBlock> round_timeline_to_time_boxes(
                 const int64_t current_side = end - block.start;
                 const int64_t next_side = block.end - end;
                 if (current_side >= next_side) {
-                    text += block.text;
+                    append_text(block.text);
                     ++index;
                 } else {
                     block.start = end;
@@ -742,12 +749,12 @@ inline std::vector<TimedBlock> round_timeline_to_time_boxes(
 
             int64_t long_end = round_end(block.end);
             if (long_end <= end) long_end = end;
-            text += block.text;
+            append_text(block.text);
             ++index;
             while (index < blocks.size() && blocks[index].start < long_end) {
                 TimedBlock& next = blocks[index];
                 if (next.end <= long_end) {
-                    text += next.text;
+                    append_text(next.text);
                     ++index;
                 } else {
                     next.start = long_end;

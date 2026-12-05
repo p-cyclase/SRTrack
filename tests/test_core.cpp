@@ -100,6 +100,8 @@ int main() {
   assert(simultaneous[3].end == 1000 && simultaneous[3].text == "d");
   auto joined = merge_caption_blocks(simultaneous, 500);
   assert(joined.size() == 1 && joined[0].start == 0 && joined[0].end == 1000 && joined[0].text == "abcd");
+  auto joined_with_newlines = merge_caption_blocks(simultaneous, 500, "\n");
+  assert(joined_with_newlines.size() == 1 && joined_with_newlines[0].text == "a\nb\nc\nd");
   auto joined_with_zero_minimum = merge_caption_blocks(simultaneous, 0);
   assert(joined_with_zero_minimum.size() == 1 &&
          joined_with_zero_minimum[0].start == 0 &&
@@ -123,6 +125,10 @@ int main() {
 
   auto ordinary_short = merge_caption_blocks({{0, 100, "A"}, {300, 1000, "B"}}, 500);
   assert(ordinary_short.size() == 1 && ordinary_short[0].start == 0 && ordinary_short[0].end == 1000 && ordinary_short[0].text == "AB");
+  auto ordinary_short_with_half_space = merge_caption_blocks({{0, 100, "A"}, {300, 1000, "B"}}, 500, " ");
+  assert(ordinary_short_with_half_space.size() == 1 && ordinary_short_with_half_space[0].text == "A B");
+  auto ordinary_short_with_full_space = merge_caption_blocks({{0, 100, "A"}, {300, 1000, "B"}}, 500, "　");
+  assert(ordinary_short_with_full_space.size() == 1 && ordinary_short_with_full_space[0].text == "A　B");
   auto independently_extended = merge_caption_blocks({{0, 100, "A"}, {500, 1000, "B"}}, 500);
   assert(independently_extended.size() == 1);
   assert(independently_extended[0].start == 0 && independently_extended[0].end == 1000 && independently_extended[0].text == "AB");
@@ -160,6 +166,8 @@ int main() {
   assert(boxed.size() == 2);
   assert(boxed[0].start == 0 && boxed[0].end == 1000 && boxed[0].text == "AB");
   assert(boxed[1].start == 1000 && boxed[1].end == 2000 && boxed[1].text == "C");
+  auto boxed_with_newline = round_timeline_to_time_boxes({{100, 300, "A"}, {400, 900, "B"}}, 1000, "\n");
+  assert(boxed_with_newline.size() == 1 && boxed_with_newline[0].text == "A\nB");
   auto current_side = round_timeline_to_time_boxes({{700, 1300, "A"}}, 1000);
   assert(current_side.size() == 1 && current_side[0].start == 0 && current_side[0].end == 1000);
   auto next_side = round_timeline_to_time_boxes({{700, 1800, "A"}}, 1000);
@@ -188,6 +196,8 @@ int main() {
   auto long_box_with_inner = round_timeline_to_time_boxes({{1200, 4500, "L"}, {4600, 4700, "M"}}, 1000);
   assert(long_box_with_inner.size() == 1 && long_box_with_inner[0].start == 1000 &&
          long_box_with_inner[0].end == 5000 && long_box_with_inner[0].text == "LM");
+  auto long_box_with_inner_separator = round_timeline_to_time_boxes({{1200, 4500, "L"}, {4600, 4700, "M"}}, 1000, " ");
+  assert(long_box_with_inner_separator.size() == 1 && long_box_with_inner_separator[0].text == "L M");
   auto exact_boundary = round_timeline_to_time_boxes({{0, 1000, "A"}, {1000, 2000, "B"}}, 1000);
   assert(exact_boundary.size() == 2 && exact_boundary[0].text == "A" && exact_boundary[1].text == "B");
 
