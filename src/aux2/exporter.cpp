@@ -94,11 +94,13 @@ static std::vector<std::wstring> split_names(const std::wstring& input) {
 }
 static constexpr int exporter_tab_id=1030;
 static HWND output_target_page;
-static HWND subtitle_format_page;
+static HWND text_format_page;
+static HWND time_format_page;
 static HWND exporter_control(HWND dialog,int id){
  HWND control=GetDlgItem(dialog,id);if(control)return control;
  if(output_target_page&&(control=GetDlgItem(output_target_page,id)))return control;
- if(subtitle_format_page&&(control=GetDlgItem(subtitle_format_page,id)))return control;
+ if(text_format_page&&(control=GetDlgItem(text_format_page,id)))return control;
+ if(time_format_page&&(control=GetDlgItem(time_format_page,id)))return control;
  return nullptr;
 }
 static std::wstring get_text(HWND h,int id) {
@@ -108,7 +110,8 @@ static bool is_checked(HWND dialog,int id){return SendMessageW(exporter_control(
 static void set_checked(HWND dialog,int id,bool checked){SendMessageW(exporter_control(dialog,id),BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);}
 static void show_exporter_tab(HWND dialog,int tab){
  ShowWindow(output_target_page,tab==0?SW_SHOW:SW_HIDE);
- ShowWindow(subtitle_format_page,tab==1?SW_SHOW:SW_HIDE);
+ ShowWindow(text_format_page,tab==1?SW_SHOW:SW_HIDE);
+ ShowWindow(time_format_page,tab==2?SW_SHOW:SW_HIDE);
 }
 static std::wstring format_seconds(int64_t milliseconds){
  const bool negative=milliseconds<0;const uint64_t value=negative?uint64_t(-milliseconds):uint64_t(milliseconds);
@@ -245,8 +248,8 @@ static void show_export_failure(HWND owner,size_t diagnostic_start){
 }
 static INT_PTR CALLBACK dialog(HWND h,UINT msg,WPARAM w,LPARAM lParam) {
  if(msg==WM_INITDIALOG){
-  HWND tabs=GetDlgItem(h,exporter_tab_id);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<LPWSTR>(L"出力対象");SendMessageW(tabs,TCM_FIRST+62,0,reinterpret_cast<LPARAM>(&item));item.pszText=const_cast<LPWSTR>(L"字幕の整形");SendMessageW(tabs,TCM_FIRST+62,1,reinterpret_cast<LPARAM>(&item));
-  output_target_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(103),h,exporter_page,0);subtitle_format_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(104),h,exporter_page,0);RECT area{};GetClientRect(tabs,&area);TabCtrl_AdjustRect(tabs,FALSE,&area);MapWindowPoints(tabs,h,reinterpret_cast<POINT*>(&area),2);const int page_width=area.right-area.left,page_height=area.bottom-area.top;SetWindowPos(output_target_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);SetWindowPos(subtitle_format_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);TabCtrl_SetCurSel(tabs,0);show_exporter_tab(h,0);
+  HWND tabs=GetDlgItem(h,exporter_tab_id);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<LPWSTR>(L"出力対象");SendMessageW(tabs,TCM_FIRST+62,0,reinterpret_cast<LPARAM>(&item));item.pszText=const_cast<LPWSTR>(L"テキストの整形");SendMessageW(tabs,TCM_FIRST+62,1,reinterpret_cast<LPARAM>(&item));item.pszText=const_cast<LPWSTR>(L"時間の整形");SendMessageW(tabs,TCM_FIRST+62,2,reinterpret_cast<LPARAM>(&item));
+  output_target_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(103),h,exporter_page,0);text_format_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(104),h,exporter_page,0);time_format_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(110),h,exporter_page,0);RECT area{};GetClientRect(tabs,&area);TabCtrl_AdjustRect(tabs,FALSE,&area);MapWindowPoints(tabs,h,reinterpret_cast<POINT*>(&area),2);const int page_width=area.right-area.left,page_height=area.bottom-area.top;SetWindowPos(output_target_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);SetWindowPos(text_format_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);SetWindowPos(time_format_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);TabCtrl_SetCurSel(tabs,0);show_exporter_tab(h,0);
   set_checked(h,1010,settings.all);set_checked(h,1011,!settings.all);set_checked(h,1018,settings.range_all);set_checked(h,1019,!settings.range_all);set_checked(h,1013,settings.text);set_checked(h,1014,settings.dialogue);set_checked(h,1017,settings.srtrack);set_checked(h,1021,settings.keep_ruby);set_checked(h,1022,settings.keep_emoji);set_checked(h,1025,settings.reflect_timing);set_checked(h,1055,settings.dialogue_script);set_checked(h,1056,!settings.dialogue_script_colon);set_checked(h,1057,settings.dialogue_script_colon);set_checked(h,1058,settings.merge_separator_enabled);set_checked(h,1059,settings.merge_separator==MergeSeparator::newline);set_checked(h,1060,settings.merge_separator==MergeSeparator::half_space);set_checked(h,1061,settings.merge_separator==MergeSeparator::full_space);set_checked(h,1023,settings.upper_layer_first);set_checked(h,1024,!settings.upper_layer_first);set_checked(h,1028,settings.round_timing);set_checked(h,1054,settings.offset_enabled);
   SetWindowTextW(exporter_control(h,1001),settings.numbers.c_str());SetWindowTextW(exporter_control(h,1012),settings.names.c_str());set_seconds_text(h,1002,settings.offset);set_seconds_text(h,1016,settings.merge_duration);set_seconds_text(h,1052,settings.extension_duration);set_seconds_text(h,1027,settings.gap_completion);set_seconds_text(h,1029,settings.round_interval);
   for(const int id:{1016,1052,1027,1029}){const auto previous=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(exporter_control(h,id),GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(seconds_edit_proc)));if(!original_seconds_proc)original_seconds_proc=previous;}
