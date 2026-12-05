@@ -340,6 +340,15 @@ effect.name=テキスト
 表示速度=0.00
 [29.1]
 effect.name=標準描画
+[36]
+layer=2
+frame=600,659
+[36.0]
+effect.name=セリフ準備@PSDToolKit
+キャラクターID=CHARA-ID
+テキスト=DIALOGUE-A<c0.5>DIALOGUE-B
+[36.1]
+effect.name=標準描画
 [layer.3]
 layer=3
 name=Simultaneous B
