@@ -39,7 +39,7 @@
 
 | # | 確認内容 | 期待結果 | テスト出力 | 結果 |
 | --- | --- | --- | --- | --- |
-| E1 | 基準設定でシーン全体を出力する | `映像基準`、`TEXT-BASE`、`DIALOGUE-BASE`、`FIX-`、`TXT-BASE`、`SIM-`、`INTERRUPT`、`RANGE-`、`CTRL-`、`RUBY-EMOJI`、`MERGE-`、`GAP-`の各ケースを含むSRTになる。`EXP-VIDEO-MISSING`以外の警告・エラーはない | T1 | |
+| E1 | 基準設定でシーン全体を出力する | `出力結果`タブが最初に表示され、保存したSRT本文が`映像基準`、`TEXT-BASE`、`DIALOGUE-BASE`、`FIX-`、`TXT-BASE`、`SIM-`、`INTERRUPT`、`RANGE-`、`CTRL-`、`RUBY-EMOJI`、`MERGE-`、`GAP-`の各ケースを含む。`EXP-VIDEO-MISSING`以外の警告・エラーはない | T1 | |
 | E2 | 40〜46秒付近の同時開始候補 | `SIM-A`〜`SIM-D`が上のレイヤーから本文順に結合され、長さ0となる先行候補の本文も失われない | T1 | |
 | E3 | 48〜56秒付近の割込み | `INTERRUPT`の開始で直前の映像基準字幕が終了し、後続の映像基準字幕は本来の開始時刻で再開する。動画追従Object終端後は出力しない | T1 | |
 | E4 | 120〜138秒付近の時間制御文字 | `CTRL-CLEAR`と`CTRL-WAIT`で時間に関係する制御文字は本文に残らず、文字送り・待機・クリアに対応する候補が出力される | T1 | |
