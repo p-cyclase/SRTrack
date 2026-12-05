@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <commctrl.h>
+#include <shellapi.h>
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -15,6 +16,8 @@
 #include "diagnostics.h"
 #include "../../third_party/aviutl2-sdk/plugin2.h"
 #include "importer.h"
+
+#pragma comment(lib, "Shell32.lib")
 
 static HINSTANCE module_handle;
 static EDIT_HANDLE* export_edit_handle;
@@ -150,36 +153,75 @@ static INT_PTR CALLBACK exporter_page(HWND page,UINT msg,WPARAM w,LPARAM lParam)
  if(msg==WM_COMMAND)return SendMessageW(GetParent(page),msg,w,lParam);
  return FALSE;
 }
-struct ExportResultDialogData { const std::wstring* text; bool diagnostics; };
+struct ExportResultDialogData {
+ const std::wstring* srt_text;
+ const std::wstring* output_path;
+ const std::wstring* diagnostic_text;
+};
+static HWND export_result_srt_page;
+static HWND export_result_diagnostic_page;
 static std::wstring windows_newlines(const std::wstring& input){
  std::wstring output;output.reserve(input.size()*2);
  for(size_t i=0;i<input.size();++i){if(input[i]==L'\n'&&(i==0||input[i-1]!=L'\r'))output+=L'\r';output+=input[i];}
  return output;
 }
+static void show_export_result_tab(HWND h,int tab){
+ const auto* data=reinterpret_cast<const ExportResultDialogData*>(GetWindowLongPtrW(h,GWLP_USERDATA));
+ const bool show_srt=tab==0;
+ const bool saved=data&&data->srt_text&&data->output_path;
+ ShowWindow(export_result_srt_page,show_srt?SW_SHOW:SW_HIDE);
+ ShowWindow(export_result_diagnostic_page,show_srt?SW_HIDE:SW_SHOW);
+ if(show_srt){
+  const std::wstring status=saved?L"保存先: "+*data->output_path:L"SRTは出力されませんでした。";
+  SetWindowTextW(GetDlgItem(export_result_srt_page,3004),status.c_str());
+  const std::wstring text=saved?windows_newlines(*data->srt_text):L"";
+  SetWindowTextW(GetDlgItem(export_result_srt_page,3001),text.c_str());
+  EnableWindow(GetDlgItem(export_result_srt_page,3003),saved);
+ }else{
+  const std::wstring text=data&&data->diagnostic_text?windows_newlines(*data->diagnostic_text):L"";
+  SetWindowTextW(GetDlgItem(export_result_diagnostic_page,3001),text.c_str());
+ }
+}
+static INT_PTR CALLBACK exporter_result_page(HWND page,UINT msg,WPARAM w,LPARAM l){
+ if(msg==WM_COMMAND)return SendMessageW(GetParent(page),msg,w,l);
+ return FALSE;
+}
 static INT_PTR CALLBACK exporter_result_dialog(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_INITDIALOG){
-  const auto* data=reinterpret_cast<const ExportResultDialogData*>(l);
   SetWindowLongPtrW(h,GWLP_USERDATA,l);
-  const std::wstring text=data&&data->text?windows_newlines(*data->text):L"";
-  SetWindowTextW(GetDlgItem(h,3001),text.c_str());
-  EnableWindow(GetDlgItem(h,3002),data&&data->diagnostics);
+  HWND tabs=GetDlgItem(h,3000);TCITEMW item{};item.mask=TCIF_TEXT;
+  item.pszText=const_cast<LPWSTR>(L"出力されたSRT");SendMessageW(tabs,TCM_INSERTITEMW,0,reinterpret_cast<LPARAM>(&item));
+  item.pszText=const_cast<LPWSTR>(L"診断ログ");SendMessageW(tabs,TCM_INSERTITEMW,1,reinterpret_cast<LPARAM>(&item));
+  export_result_srt_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(108),h,exporter_result_page,0);
+  export_result_diagnostic_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(109),h,exporter_result_page,0);
+  RECT area{};GetClientRect(tabs,&area);TabCtrl_AdjustRect(tabs,FALSE,&area);MapWindowPoints(tabs,h,reinterpret_cast<POINT*>(&area),2);
+  const int page_width=area.right-area.left,page_height=area.bottom-area.top;
+  SetWindowPos(export_result_srt_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);
+  SetWindowPos(export_result_diagnostic_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);
+  TabCtrl_SetCurSel(tabs,0);show_export_result_tab(h,0);
   return TRUE;
  }
+ if(msg==WM_NOTIFY){const auto* notification=reinterpret_cast<const NMHDR*>(l);if(notification&&notification->idFrom==3000&&notification->code==TCN_SELCHANGE){show_export_result_tab(h,TabCtrl_GetCurSel(GetDlgItem(h,3000)));return TRUE;}}
  if(msg==WM_COMMAND&&LOWORD(w)==3002){
   if(!copy_diagnostic_report(h))MessageBoxW(h,L"診断情報をクリップボードへコピーできませんでした。",L"SRTrack Exporter",MB_ICONWARNING);
   return TRUE;
  }
- if((msg==WM_COMMAND&&LOWORD(w)==IDOK)||msg==WM_CLOSE){EndDialog(h,IDOK);return TRUE;}
+ if(msg==WM_COMMAND&&LOWORD(w)==3003){
+  const auto* data=reinterpret_cast<const ExportResultDialogData*>(GetWindowLongPtrW(h,GWLP_USERDATA));
+  if(!data||!data->output_path||reinterpret_cast<INT_PTR>(ShellExecuteW(h,L"open",data->output_path->c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)MessageBoxW(h,L"SRTファイルを開けませんでした。",L"SRTrack Exporter",MB_ICONWARNING);
+  return TRUE;
+ }
+ if((msg==WM_COMMAND&&LOWORD(w)==IDOK)||msg==WM_CLOSE){export_result_srt_page=nullptr;export_result_diagnostic_page=nullptr;EndDialog(h,IDOK);return TRUE;}
  return FALSE;
 }
-static void show_export_result(HWND owner,const std::wstring& text,bool diagnostics){
- ExportResultDialogData data{&text,diagnostics};
+static void show_export_result(HWND owner,const std::wstring* srt_text,const std::wstring* output_path,const std::wstring& diagnostic_text){
+ ExportResultDialogData data{srt_text,output_path,&diagnostic_text};
  DialogBoxParamW(module_handle,MAKEINTRESOURCEW(105),owner,exporter_result_dialog,reinterpret_cast<LPARAM>(&data));
 }
 static void show_export_failure(HWND owner,size_t diagnostic_start){
  MessageBoxW(owner,L"SRTファイルを出力できませんでした。",L"SRTrack Exporter",MB_ICONERROR);
- const std::wstring message=L"出力できませんでした。\n\n診断内容:\n"+format_diagnostics_since(diagnostic_start);
- show_export_result(owner,message,true);
+ const std::wstring diagnostic_text=format_diagnostics_since(diagnostic_start);
+ show_export_result(owner,nullptr,nullptr,diagnostic_text);
 }
 static INT_PTR CALLBACK dialog(HWND h,UINT msg,WPARAM w,LPARAM lParam) {
  if(msg==WM_INITDIALOG){
@@ -440,9 +482,10 @@ static void export_subtitles(EDIT_SECTION* edit){
  if(!GetSaveFileNameW(&ofn))return;if(!write_file(path,output)){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-FILE-WRITE",L"SRT ファイルを書き込めません。",L"出力を中止しました。");show_export_failure(owner,diagnostic_start);return;}if(zero_duration_count>0)export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-ZERO-DURATION",L"最終出力結果に0秒長の字幕があります。",L"除外せず出力しました。",L"");
  const std::wstring result=L"対象: "+std::to_wstring(caption_count+srt_count)+L" 件、字幕: "+std::to_wstring(shifted.size())+L" 件、開始前のため除外: "+std::to_wstring(omitted)+L" 件、エラー: "+std::to_wstring(diagnostics.errors)+L" 件、警告: "+std::to_wstring(diagnostics.warnings)+L" 件";
  add_diagnostic(DiagnosticSeverity::info,L"Exporter",L"EXP-EXPORT-COMPLETE",L"SRTの出力が完了しました。",result);
- std::wstring msg=L"出力しました。\n"+result+L"\n\n"+path;
- msg+=L"\n\n診断内容:\n"+format_diagnostics_since(diagnostic_start);
- show_export_result(owner,msg,true);
+ std::wstring srt_text;if(!utf8_to_wide(output,srt_text))srt_text=L"SRT本文を表示できませんでした。";
+ const std::wstring output_path=path;
+ const std::wstring diagnostic_text=format_diagnostics_since(diagnostic_start);
+ show_export_result(owner,&srt_text,&output_path,diagnostic_text);
 }
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID){if(reason==DLL_PROCESS_ATTACH){module_handle=instance;initialize_importer(instance);}return TRUE;}
 extern "C" __declspec(dllexport) COMMON_PLUGIN_TABLE* GetCommonPluginTable(){static COMMON_PLUGIN_TABLE t{L"SRTrack",L"SRT 字幕の出力と同名 SRT の取込を支援します"};return &t;}
