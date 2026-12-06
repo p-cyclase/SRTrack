@@ -6,7 +6,7 @@
 
 対象は、SRTファイルを参照する`SRTrack Object`と`SRTrack Object (fix)`である。`SRTrack Object (txt)`は自由入力テキストを扱うため、この文書の対象外とする。
 
-Importerは、外部SRTの正規性を取込可否に用いない。配置時に最大終了時刻を取得できる場合はObject長の初期値に使うが、取得できない場合も仮長でObjectを配置する。取込経路と仮長の扱いは[06-importer.md](06-importer.md)に従う。
+Importerは、外部SRTの正規性を取込可否に用いない。配置時に最大終了時刻を取得できる場合はObject長の初期値に使うが、取得できない場合もAviUtl2の自動調整による長さでObjectを配置する。取込経路と自動調整の扱いは[06-importer.md](06-importer.md)に従う。
 
 Previewは、現在編集しているObjectについて読込・解析できない理由を画面内メッセージとして示す。Exporterは、読込・解析できない入力を診断へ記録し、取得できた他の字幕候補の出力を継続する。具体的な表示と診断は[07-preview.md](07-preview.md)、[05-export.md](05-export.md)、[09-errors-and-validation.md](09-errors-and-validation.md)に従う。
 

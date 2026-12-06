@@ -7,7 +7,7 @@ SRTrackは、指定されたテキスト情報を可能な限り保持し、字�
 - 出力できないテキスト情報がある場合は、対象と理由を診断で明示する。
 - 出力できないテキスト情報がある場合も、可能な限り他の取得できたテキスト情報の字幕出力を継続する。
 - 元のプロジェクト、ドロップ元ファイルを変更しない。
-- 外部SRTの解析、Importerの委譲・仮長、Previewの画面内表示、Exporterの候補除外・出力継続は、それぞれ[04-external-srt.md](04-external-srt.md)、[06-importer.md](06-importer.md)、[07-preview.md](07-preview.md)、[05-export.md](05-export.md)に従う。
+- 外部SRTの解析、Importerの委譲・自動長、Previewの画面内表示、Exporterの候補除外・出力継続は、それぞれ[04-external-srt.md](04-external-srt.md)、[06-importer.md](06-importer.md)、[07-preview.md](07-preview.md)、[05-export.md](05-export.md)に従う。
 
 ## 9.2 常設診断の方針
 
@@ -30,7 +30,7 @@ SRTrackは、指定されたテキスト情報を可能な限り保持し、字�
 | 重要度 | 意味 | 例 |
 | --- | --- | --- |
 | エラー | 要求された処理を実行できなかった | 出力対象の字幕が0件、選択範囲に字幕がない、負のオフセット後に字幕がない、保存先へ書き込めない。 |
-| 警告 | 処理は継続したが、確認を要する条件または結果がある | ゼロ長字幕を本文付きで出力した、SRT単体取込をSDK経路の仮長で配置した |
+| 警告 | 処理は継続したが、確認を要する条件または結果がある | ゼロ長字幕を本文付きで出力した、SRT単体取込をSDK経路で配置した |
 | 情報 | 想定どおりに選ばれた経路・分岐・処理結果を記録する | Object範囲の終端、上側の直前動画Objectがない区間での字幕終了、対象外の拡張子、同名SRTがないための通常入力への委譲 |
 
 ### 9.2.2 Exporterの診断ログ
@@ -51,7 +51,7 @@ Object終端、または上側の参照動画がない区間で字幕処理を�
 
 ### 9.2.3 Importerの診断ログ
 
-Importerは`IMP-`で始まる識別子を用いる。取込ハンドラーの登録、SRT単体取込、SDKフォールバック、仮長Objectの作成、通常入力への委譲で得た事実と処理結果を共通診断ログへ記録する。個別の取込経路・Object配置・委譲の規則は[06-importer.md](06-importer.md)に従う。
+Importerは`IMP-`で始まる識別子を用いる。取込ハンドラーの登録、SRT単体取込、SDKフォールバック、自動調整されたObjectの作成、通常入力への委譲で得た事実と処理結果を共通診断ログへ記録する。個別の取込経路・Object配置・委譲の規則は[06-importer.md](06-importer.md)に従う。
 
 ### 9.2.4 現行実装の診断コード一覧
 
@@ -122,8 +122,8 @@ Importerの識別子は、取込経路・処理段階・原因を表す。動画
 | `IMP-SRT-HANDLER-API-UNAVAILABLE` | GCMZDrops2の取込APIを利用できません。 | GCMZDrops2を経由せずSRT単体取込を続けます。 |
 | `IMP-SRT-HANDLER-SCRIPT-PATH` | SRT単体取込用の設定を準備できません。 | GCMZDrops2を経由せずSRT単体取込を続けます。 |
 | `IMP-SRT-HANDLER-REJECTED` | SRT単体取込を登録できません。 | GCMZDrops2を経由せずSRT単体取込を続けます。 |
-| `IMP-SRT-OBJECT-CREATED` | GCMZDrops2を経由せずSRTを単体で配置しました。 | 選択レイヤー・カーソル位置に配置されます。 |
-| `IMP-SRT-DURATION-FALLBACK` | SRTの終了時刻を読み取れません。 | 長さ1秒のオブジェクトとして生成しました。 |
+| `IMP-SRT-OBJECT-CREATED` | GCMZDrops2を経由せずSRTを単体で配置しました。 | ドロップ位置に近い位置、または選択レイヤー・カーソル位置へ配置しました。 |
+| `IMP-SRT-DURATION-FALLBACK` | SRTの終了時刻を読み取れません。 | AviUtl2が自動調整した長さでオブジェクトを配置しました。 |
 
 ##### 情報
 
