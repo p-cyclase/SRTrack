@@ -82,9 +82,8 @@ end
 local function preview_text(captions, source_time)
     local active = {}
     for _, caption in ipairs(captions or {}) do
-        if caption.start > source_time then
-            break
-        end
+        -- External SRT blocks preserve their file order and need not be sorted
+        -- by start time, so every parsed caption must be considered here.
         if caption.start <= source_time and source_time < caption.finish then
             active[#active + 1] = caption.text
         end
