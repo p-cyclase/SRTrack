@@ -89,7 +89,7 @@
 
 - 状態: 確認待ち
 - 関連仕様: [04-external-srt.md](spec/04-external-srt.md)、[07-preview.md](spec/07-preview.md)、[10-manual-regression-test.md](spec/10-manual-regression-test.md)
-- 確認済みの事実: 外部SRTは時刻順でない字幕ブロックも解析順のまま保持する。`SRTrack Object`のPreviewから早期終了を除去し、通常Objectとfix Objectのいずれも全字幕を確認する実装へ変更した。該当する複数本文はファイル内順序で表示する。
+- 確認済みの事実: 外部SRTは時刻順でない字幕ブロックも解析順のまま保持する。`SRTrack Object`のPreviewから早期終了を除去し、通常Objectとfix Objectのいずれも全字幕を確認する実装へ変更した。該当する複数本文はファイル内順序で表示する。`diagnostic-unordered.srt`と異常系プロジェクトの21〜24秒区間を、実機確認用に追加した。
 - 未確定点: なし。
 - 次の判断または確認: 時刻順のSRTで既存の表示結果が変わらないこと、時刻順でないSRTで後続の有効字幕を表示することをビルド・実機で確認する。
 
