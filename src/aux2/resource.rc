@@ -33,26 +33,23 @@ END
 STYLE WS_CHILD | DS_CONTROL
 FONT 9, "Yu Gothic UI"
 BEGIN
-    GROUPBOX "テキストの整形", 1044, 8, 5, 320, 137
+    GROUPBOX "制御文字", 1044, 8, 5, 320, 73
     AUTOCHECKBOX "ルビをカッコ書きで残す", 1021, 17, 15, 145, 12
     AUTOCHECKBOX "絵文字をカッコ書きで残す", 1022, 175, 15, 145, 12
     LTEXT "ルビ・絵文字以外の制御文字、スクリプトなどは削除されます。", 1046, 17, 30, 295, 10
     AUTOCHECKBOX "待機・クリアを反映", 1025, 17, 46, 145, 12
-    LTEXT "待機・表示速度・文字数を反映し、クリアで字幕を区切ります。", 1050, 17, 60, 295, 12
-    AUTOCHECKBOX "セリフ準備を台本形式に変換", 1055, 17, 76, 170, 12
-    AUTORADIOBUTTON "キャラクターID「テキスト」", 1056, 28, 92, 125, 12, WS_GROUP
-    AUTORADIOBUTTON "キャラクターID：テキスト", 1057, 166, 92, 125, 12
-    AUTOCHECKBOX "結合時に区切りを追加", 1058, 17, 108, 150, 12
-    AUTORADIOBUTTON "改行", 1059, 28, 123, 45, 12, WS_GROUP
-    AUTORADIOBUTTON "半角スペース", 1060, 90, 123, 85, 12
-    AUTORADIOBUTTON "全角スペース", 1061, 188, 123, 85, 12
+    LTEXT "待機・表示速度・文字数を反映し、クリアで字幕を区切ります。", 1050, 17, 60, 295, 10
+    GROUPBOX "PSDToolKit", 1062, 8, 83, 320, 55
+    AUTOCHECKBOX "セリフ準備を台本形式に変換", 1055, 17, 93, 170, 12
+    AUTORADIOBUTTON "キャラクターID「テキスト」", 1056, 28, 109, 125, 12, WS_GROUP
+    AUTORADIOBUTTON "キャラクターID：テキスト", 1057, 166, 109, 125, 12
 END
 
 110 DIALOGEX 0, 0, 336, 198
 STYLE WS_CHILD | DS_CONTROL
 FONT 9, "Yu Gothic UI"
 BEGIN
-    GROUPBOX "時間の整形", 1041, 8, 5, 320, 111
+    GROUPBOX "結合・延長", 1041, 8, 5, 320, 101
     LTEXT "字幕結合時間（秒）", 1042, 17, 17, 92, 12
     EDITTEXT 1016, 112, 16, 56, 12, ES_AUTOHSCROLL
     LTEXT "字幕延長時間（秒）", 1053, 178, 17, 90, 12
@@ -62,10 +59,15 @@ BEGIN
     LTEXT "同時オブジェクトの順序", 1047, 17, 53, 112, 12
     AUTORADIOBUTTON "上のレイヤーから", 1023, 140, 53, 85, 12, WS_GROUP
     AUTORADIOBUTTON "下のレイヤーから", 1024, 230, 53, 85, 12
-    AUTOCHECKBOX "クオンタイズ（秒）", 1028, 17, 71, 90, 12
-    EDITTEXT 1029, 112, 72, 56, 12, ES_AUTOHSCROLL
-    AUTOCHECKBOX "オフセット（秒）", 1054, 17, 89, 90, 12
-    EDITTEXT 1002, 112, 90, 56, 12, ES_AUTOHSCROLL
+    AUTOCHECKBOX "結合時に区切りを追加", 1058, 17, 71, 118, 12
+    AUTORADIOBUTTON "改行", 1059, 28, 87, 45, 12, WS_GROUP
+    AUTORADIOBUTTON "半角スペース", 1060, 90, 87, 85, 12
+    AUTORADIOBUTTON "全角スペース", 1061, 188, 87, 85, 12
+    GROUPBOX "最終処理", 1045, 8, 111, 320, 48
+    AUTOCHECKBOX "クオンタイズ（秒）", 1028, 17, 122, 90, 12
+    EDITTEXT 1029, 112, 123, 56, 12, ES_AUTOHSCROLL
+    AUTOCHECKBOX "オフセット（秒）", 1054, 17, 140, 90, 12
+    EDITTEXT 1002, 112, 141, 56, 12, ES_AUTOHSCROLL
 END
 
 105 DIALOGEX 0, 0, 360, 205
