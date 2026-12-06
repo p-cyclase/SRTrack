@@ -1,3 +1,3 @@
 #pragma once
 
-inline constexpr wchar_t kSRTrackVersion[] = L"v0.2.0";
+inline constexpr wchar_t kSRTrackVersion[] = L"v0.2.1";
