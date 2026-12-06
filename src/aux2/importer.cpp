@@ -153,13 +153,6 @@ std::string format_srt_duration(int64_t duration_ms) {
   return value;
 }
 
-int one_second_frames(const EDIT_INFO* info) {
-  if (!info || info->rate <= 0 || info->scale <= 0) return 1;
-  const int64_t frames =
-      (static_cast<int64_t>(info->rate) + info->scale - 1) / info->scale;
-  return static_cast<int>((std::max)(int64_t{1}, frames));
-}
-
 void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
   if (!edit || !edit->info) {
     add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-DROP-EDIT",
@@ -180,16 +173,18 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
   bool has_usable_end = false;
   int64_t largest_end_ms = 0;
   int length = srt_length_frames(file, edit->info, &has_usable_end, &largest_end_ms);
-  if (!has_usable_end) length = one_second_frames(edit->info);
+  int layer = edit->info->layer;
+  int frame = edit->info->frame;
+  const bool used_drop_position = edit->get_mouse_layer_frame &&
+      edit->get_mouse_layer_frame(&layer, &frame);
+  if (!has_usable_end) length = 0;
   const wchar_t* effect = importer_settings.fix
       ? L"SRTrackObject(fix)" : L"SRTrackObject";
-  OBJECT_HANDLE object = edit->create_object(effect, edit->info->layer,
-                                              edit->info->frame, length);
+  OBJECT_HANDLE object = edit->create_object(effect, layer, frame, length);
   if (!object) {
     add_diagnostic(DiagnosticSeverity::error, L"Importer", L"IMP-SRT-OBJECT-CREATE",
                    L"オブジェクトを作成できません。", L"SRTは取り込まれませんでした。",
-                   effect, edit->info->layer, edit->info->frame,
-                   edit->info->frame + length - 1);
+                   effect, layer, frame, length > 0 ? frame + length - 1 : frame);
     return;
   }
   // This is intentionally not an alias: a lone SRT has no paired media or
@@ -200,19 +195,20 @@ void on_srt_file_drop(EDIT_SECTION* edit, LPCWSTR file) {
       ? format_srt_duration(largest_end_ms) : "0.000";
   edit->set_object_item_value(object, effect, L"全長", source_duration.c_str());
   edit->set_object_item_value(object, effect, L"字幕プレビュー", "1");
+  OBJECT_LAYER_FRAME location{layer, frame, length > 0 ? frame + length - 1 : frame};
+  if (edit->get_object_layer_frame) location = edit->get_object_layer_frame(object);
   if (!has_usable_end) {
     add_diagnostic(DiagnosticSeverity::warning, L"Importer",
                    L"IMP-SRT-DURATION-FALLBACK",
                    L"SRTの終了時刻を読み取れません。",
-                   L"長さ1秒のオブジェクトとして生成しました。", effect,
-                   edit->info->layer, edit->info->frame,
-                   edit->info->frame + length - 1);
+                   L"AviUtl2が自動調整した長さでオブジェクトを配置しました。", effect,
+                   location.layer, location.start, location.end);
   }
   add_diagnostic(DiagnosticSeverity::warning, L"Importer", L"IMP-SRT-OBJECT-CREATED",
                  L"GCMZDrops2を経由せずSRTを単体で配置しました。",
-                 L"選択レイヤー・カーソル位置に配置されます。",
-                 effect, edit->info->layer, edit->info->frame,
-                 edit->info->frame + length - 1);
+                 used_drop_position ? L"ドロップ位置に近い位置へ配置しました。"
+                                    : L"選択レイヤー・カーソル位置へ配置しました。",
+                 effect, location.layer, location.start, location.end);
 }
 
 void refresh_diagnostic_log(HWND dialog) {

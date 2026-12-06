@@ -1,9 +1,9 @@
 -- SRTrack standalone-SRT handler for GCMZDrops2.
 --
 -- This is the SRTrack Object (fix) variant of SRTrackSrt.lua.  Keep the
--- fallback rules identical: missing timestamps use a one-second alias and a
--- zero loop period, and only alias creation failures leave the source .srt
--- for SRTrack.aux2's SDK handler.
+-- fallback rules identical: missing timestamps leave the source .srt for
+-- SRTrack.aux2's SDK handler, which asks AviUtl2 to choose the Object length
+-- and uses the actual drop position.
 
 local M = {
   name = "SRTrack SRT Importer (fix)",
@@ -111,10 +111,11 @@ function M.drop(files, state)
   for index, file in ipairs(files) do
     if extension(file.filepath) == "srt" then
       local source_duration = srt_end_seconds(file.filepath)
-      local alias = write_alias(file.filepath, source_duration or 1,
-          source_duration or 0, project)
-      if alias then
-        files[index] = { filepath = alias, mimetype = "", temporary = true }
+      if source_duration then
+        local alias = write_alias(file.filepath, source_duration, source_duration, project)
+        if alias then
+          files[index] = { filepath = alias, mimetype = "", temporary = true }
+        end
       end
     end
   end

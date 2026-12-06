@@ -1,8 +1,8 @@
 -- SRTrack standalone-SRT handler for GCMZDrops2.
 --
--- Missing or unreadable timestamps use a one-second alias and a zero loop
--- period.  Only alias creation failures leave the original .srt in files for
--- SRTrack.aux2's SDK fallback handler.
+-- Missing or unreadable timestamps leave the original .srt in files for
+-- SRTrack.aux2's SDK fallback handler.  The SDK asks AviUtl2 to choose the
+-- Object length and uses the actual drop position.
 
 local M = {
   name = "SRTrack SRT Importer",
@@ -110,10 +110,11 @@ function M.drop(files, state)
   for index, file in ipairs(files) do
     if extension(file.filepath) == "srt" then
       local source_duration = srt_end_seconds(file.filepath)
-      local alias = write_alias(file.filepath, source_duration or 1,
-          source_duration or 0, project)
-      if alias then
-        files[index] = { filepath = alias, mimetype = "", temporary = true }
+      if source_duration then
+        local alias = write_alias(file.filepath, source_duration, source_duration, project)
+        if alias then
+          files[index] = { filepath = alias, mimetype = "", temporary = true }
+        end
       end
     end
   end
