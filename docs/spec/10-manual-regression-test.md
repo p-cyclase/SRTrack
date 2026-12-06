@@ -121,7 +121,7 @@ Exporterの基準は初期設定とする。
 | 18〜21秒 | 開始・終了が同時刻のSRTを指定したSRTrack Object (fix)、`empty.srt` | 基準設定では字幕延長の対象となる。時間整形をすべて0秒にした焦点テストでは、本文付きの0秒字幕を出力し、`EXP-ZERO-DURATION`を記録する。 |
 | 21〜24秒 | 時刻順でない`diagnostic-unordered.srt`を指定したSRTrack Object | 23秒台で`LATE-A`、`LATE-B`をファイル内順序でPreview表示する。Exporterでは開始時刻順の候補として`EARLY`、`LATE-A`、`LATE-B`を出力する。 |
 
-基準出力の想定診断数は、警告3件、エラー0件、情報1件以上である。出力SRTには少なくとも`FIX-A`、`PARTIAL-VALID`、`DIAG-TXT`が含まれる。診断数だけを固定の正解とせず、コード、対象Object、レイヤー、フレーム、出力継続を確認する。
+基準出力では警告3件、エラー0件、情報1件以上を期待する。出力SRTには少なくとも`FIX-A`、`PARTIAL-VALID`、`DIAG-TXT`が含まれる。診断数に加えて、コード、対象Object、レイヤー、フレーム、出力継続を確認する。
 
 ### 基準出力と焦点テスト
 
