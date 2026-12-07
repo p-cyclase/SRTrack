@@ -8,7 +8,9 @@
 #include <climits>
 #include <cmath>
 #include <cstdlib>
+#include <cctype>
 #include <cwctype>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -16,20 +18,102 @@
 #include "diagnostics.h"
 #include "../../third_party/aviutl2-sdk/plugin2.h"
 #include "importer.h"
+#include "exporter_presets.h"
 
 #pragma comment(lib, "Shell32.lib")
 
 static HINSTANCE module_handle;
 static EDIT_HANDLE* export_edit_handle;
-enum class MergeSeparator { newline, half_space, full_space };
-struct Settings {
- bool all=true, range_all=true, text=true, dialogue=true, srtrack=true;
- bool keep_ruby=true, keep_emoji=true, reflect_timing=true, dialogue_script=false, dialogue_script_colon=false, merge_separator_enabled=false, upper_layer_first=true, round_timing=false, offset_enabled=false;
- MergeSeparator merge_separator=MergeSeparator::newline;
- std::wstring numbers=L"", names=L"", offset=L"0.000", merge_duration=L"1.000", extension_duration=L"1.000", gap_completion=L"1.000", round_interval=L"1.000";
-};
 static Settings settings;
 static constexpr wchar_t registry_key[]=L"Software\\SRTrack";
+static constexpr wchar_t preset_registry_key[]=L"Software\\SRTrack\\ExporterPresets";
+
+struct ExporterPreset { uint32_t id=0; std::wstring name; Settings settings; };
+static std::vector<ExporterPreset> exporter_presets;
+static constexpr uint32_t preset_format_version=1;
+
+static bool utf8_from_wide(const std::wstring& input,std::string& output){
+ if(input.empty()){output.clear();return true;}
+ const int n=WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,input.data(),int(input.size()),nullptr,0,nullptr,nullptr);
+ if(n<=0)return false;output.resize(n);
+ return WideCharToMultiByte(CP_UTF8,WC_ERR_INVALID_CHARS,input.data(),int(input.size()),output.data(),n,nullptr,nullptr)==n;
+}
+static bool wide_from_utf8(const std::string& input,std::wstring& output){
+ if(input.empty()){output.clear();return true;}
+ const int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,input.data(),int(input.size()),nullptr,0);
+ if(n<=0)return false;output.resize(n);
+ return MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,input.data(),int(input.size()),output.data(),n)==n;
+}
+static std::wstring trim_preset_name(const std::wstring& name){
+ size_t first=0,last=name.size();while(first<last&&iswspace(name[first]))++first;while(last>first&&iswspace(name[last-1]))--last;
+ return name.substr(first,last-first);
+}
+static bool has_preset_newline(const std::wstring& name){return name.find_first_of(L"\r\n")!=std::wstring::npos;}
+static bool preset_name_valid(const std::wstring& name,std::wstring& error){
+ if(name.empty()){error=L"プリセット名を入力してください。";return false;}
+ if(has_preset_newline(name)){error=L"プリセット名に改行は使えません。";return false;}
+ if(name.size()>64){error=L"プリセット名は64文字以内にしてください。";return false;}
+ if(name==L"デフォルト"){error=L"「デフォルト」は予約済みの名前です。";return false;}
+ return true;
+}
+static ExporterPreset* find_preset(uint32_t id){for(auto& preset:exporter_presets)if(preset.id==id)return &preset;return nullptr;}
+static ExporterPreset* find_preset_name(const std::wstring& name){for(auto& preset:exporter_presets)if(preset.name==name)return &preset;return nullptr;}
+static bool has_duplicate_preset_name(const std::wstring& name,uint32_t except_id=UINT_MAX){for(const auto& preset:exporter_presets)if(preset.id!=except_id&&preset.name==name)return true;return false;}
+
+static void append_json_string(std::string& output,const std::wstring& value){
+ std::string utf8;if(!utf8_from_wide(value,utf8))return;output.push_back('"');
+ for(unsigned char c:utf8){switch(c){case '"':output+=R"(\")";break;case '\\':output+=R"(\\)";break;case '\b':output+=R"(\b)";break;case '\f':output+=R"(\f)";break;case '\n':output+=R"(\n)";break;case '\r':output+=R"(\r)";break;case '\t':output+=R"(\t)";break;default:if(c<0x20){char escaped[7]{};sprintf_s(escaped,"\\u%04x",unsigned(c));output+=escaped;}else output.push_back(char(c));}}
+ output.push_back('"');
+}
+static void append_json_bool(std::string& output,const char* name,bool value){append_json_string(output,std::wstring(name,name+strlen(name)));output+=value?":true":":false";}
+static void append_json_text(std::string& output,const char* name,const std::wstring& value){append_json_string(output,std::wstring(name,name+strlen(name)));output.push_back(':');append_json_string(output,value);}
+static void append_json_settings(std::string& output,const Settings& value){
+ output.push_back('{');
+ append_json_bool(output,"all",value.all);output.push_back(',');append_json_bool(output,"range_all",value.range_all);output.push_back(',');append_json_bool(output,"text",value.text);output.push_back(',');append_json_bool(output,"dialogue",value.dialogue);output.push_back(',');append_json_bool(output,"srtrack",value.srtrack);output.push_back(',');append_json_bool(output,"keep_ruby",value.keep_ruby);output.push_back(',');append_json_bool(output,"keep_emoji",value.keep_emoji);output.push_back(',');append_json_bool(output,"reflect_timing",value.reflect_timing);output.push_back(',');append_json_bool(output,"dialogue_script",value.dialogue_script);output.push_back(',');append_json_bool(output,"dialogue_script_colon",value.dialogue_script_colon);output.push_back(',');append_json_bool(output,"merge_separator_enabled",value.merge_separator_enabled);output.push_back(',');append_json_bool(output,"upper_layer_first",value.upper_layer_first);output.push_back(',');append_json_bool(output,"round_timing",value.round_timing);output.push_back(',');append_json_bool(output,"offset_enabled",value.offset_enabled);output.push_back(',');
+ append_json_text(output,"merge_separator",value.merge_separator==MergeSeparator::half_space?L"half_space":value.merge_separator==MergeSeparator::full_space?L"full_space":L"newline");output.push_back(',');append_json_text(output,"numbers",value.numbers);output.push_back(',');append_json_text(output,"names",value.names);output.push_back(',');append_json_text(output,"offset",value.offset);output.push_back(',');append_json_text(output,"merge_duration",value.merge_duration);output.push_back(',');append_json_text(output,"extension_duration",value.extension_duration);output.push_back(',');append_json_text(output,"gap_completion",value.gap_completion);output.push_back(',');append_json_text(output,"round_interval",value.round_interval);output.push_back('}');
+}
+static std::string serialize_preset_store(const std::vector<ExporterPreset>& presets){
+ std::string output=R"({"version":1,"presets":[)";for(size_t i=0;i<presets.size();++i){if(i)output.push_back(',');output+=R"({"id":)"+std::to_string(presets[i].id)+R"(,"name":)";append_json_string(output,presets[i].name);output+=R"(,"settings":)";append_json_settings(output,presets[i].settings);output.push_back('}');}output+="]}";return output;
+}
+
+struct JsonValue { enum class Type { null_value, boolean, number, string, array, object }; Type type=Type::null_value; bool boolean=false; double number=0; std::string string; std::vector<JsonValue> array; std::map<std::string,JsonValue> object; };
+class JsonParser {
+ const std::string& input;size_t position=0;
+ void space(){while(position<input.size()&&std::isspace(static_cast<unsigned char>(input[position])))++position;}
+ bool literal(const char* text){const size_t length=strlen(text);if(input.compare(position,length,text)!=0)return false;position+=length;return true;}
+ bool string(std::string& output){
+  if(position>=input.size()||input[position++]!='"')return false;output.clear();
+  while(position<input.size()){const unsigned char c=input[position++];if(c=='"')return true;if(c<0x20)return false;if(c!='\\'){output.push_back(char(c));continue;}if(position>=input.size())return false;const char escape=input[position++];switch(escape){case '"':output.push_back('"');break;case '\\':output.push_back('\\');break;case '/':output.push_back('/');break;case 'b':output.push_back('\b');break;case 'f':output.push_back('\f');break;case 'n':output.push_back('\n');break;case 'r':output.push_back('\r');break;case 't':output.push_back('\t');break;case 'u':{if(position+4>input.size())return false;unsigned code=0;for(int i=0;i<4;++i){const char hex=input[position++];code<<=4;if(hex>='0'&&hex<='9')code+=hex-'0';else if(hex>='a'&&hex<='f')code+=hex-'a'+10;else if(hex>='A'&&hex<='F')code+=hex-'A'+10;else return false;}if(code<0x80)output.push_back(char(code));else if(code<0x800){output.push_back(char(0xC0|(code>>6)));output.push_back(char(0x80|(code&0x3F)));}else{output.push_back(char(0xE0|(code>>12)));output.push_back(char(0x80|((code>>6)&0x3F)));output.push_back(char(0x80|(code&0x3F)));}}break;default:return false;}}
+  return false;
+ }
+ bool value(JsonValue& output){
+  space();if(position>=input.size())return false;const char c=input[position];if(c=='"'){output.type=JsonValue::Type::string;return string(output.string);}if(c=='{'){++position;output.type=JsonValue::Type::object;space();if(position<input.size()&&input[position]=='}'){++position;return true;}while(true){space();std::string key;if(!string(key)){return false;}space();if(position>=input.size()||input[position++]!=':')return false;JsonValue child;if(!value(child))return false;output.object.emplace(std::move(key),std::move(child));space();if(position>=input.size())return false;if(input[position]=='}'){++position;return true;}if(input[position++]!=',')return false;}}
+  if(c=='['){++position;output.type=JsonValue::Type::array;space();if(position<input.size()&&input[position]==']'){++position;return true;}while(true){JsonValue child;if(!value(child))return false;output.array.push_back(std::move(child));space();if(position>=input.size())return false;if(input[position]==']'){++position;return true;}if(input[position++]!=',')return false;}}
+  if(literal("true")){output.type=JsonValue::Type::boolean;output.boolean=true;return true;}if(literal("false")){output.type=JsonValue::Type::boolean;output.boolean=false;return true;}if(literal("null")){output.type=JsonValue::Type::null_value;return true;}
+  char* end=nullptr;const char* start=input.c_str()+position;output.number=strtod(start,&end);if(end==start)return false;position+=size_t(end-start);output.type=JsonValue::Type::number;return true;
+ }
+ public:explicit JsonParser(const std::string& value):input(value){}bool parse(JsonValue& output){if(!value(output))return false;space();return position==input.size();}
+};
+static const JsonValue* json_member(const JsonValue& value,const char* key){if(value.type!=JsonValue::Type::object)return nullptr;const auto found=value.object.find(key);return found==value.object.end()?nullptr:&found->second;}
+static bool json_bool(const JsonValue& object,const char* key,bool& output){const auto* value=json_member(object,key);if(!value||value->type!=JsonValue::Type::boolean)return false;output=value->boolean;return true;}
+static bool json_string(const JsonValue& object,const char* key,std::wstring& output){const auto* value=json_member(object,key);return value&&value->type==JsonValue::Type::string&&wide_from_utf8(value->string,output);}
+static bool validate_preset_settings(const Settings& value,std::wstring& error);
+static bool parse_preset_settings(const JsonValue& object,Settings& output){
+ if(object.type!=JsonValue::Type::object)return false;Settings next;
+ if(!json_bool(object,"all",next.all)||!json_bool(object,"range_all",next.range_all)||!json_bool(object,"text",next.text)||!json_bool(object,"dialogue",next.dialogue)||!json_bool(object,"srtrack",next.srtrack)||!json_bool(object,"keep_ruby",next.keep_ruby)||!json_bool(object,"keep_emoji",next.keep_emoji)||!json_bool(object,"reflect_timing",next.reflect_timing)||!json_bool(object,"dialogue_script",next.dialogue_script)||!json_bool(object,"dialogue_script_colon",next.dialogue_script_colon)||!json_bool(object,"merge_separator_enabled",next.merge_separator_enabled)||!json_bool(object,"upper_layer_first",next.upper_layer_first)||!json_bool(object,"round_timing",next.round_timing)||!json_bool(object,"offset_enabled",next.offset_enabled)||!json_string(object,"numbers",next.numbers)||!json_string(object,"names",next.names)||!json_string(object,"offset",next.offset)||!json_string(object,"merge_duration",next.merge_duration)||!json_string(object,"extension_duration",next.extension_duration)||!json_string(object,"gap_completion",next.gap_completion)||!json_string(object,"round_interval",next.round_interval))return false;
+ std::wstring separator;if(!json_string(object,"merge_separator",separator))return false;next.merge_separator=separator==L"half_space"?MergeSeparator::half_space:separator==L"full_space"?MergeSeparator::full_space:separator==L"newline"?MergeSeparator::newline:MergeSeparator::newline;if(separator!=L"newline"&&separator!=L"half_space"&&separator!=L"full_space")return false;output=std::move(next);return true;
+}
+static bool parse_preset_store(const std::string& json,std::vector<ExporterPreset>& output,std::wstring& error){
+ JsonValue root;if(!JsonParser(json).parse(root)){error=L"JSONの形式が正しくありません。";return false;}const auto* version=json_member(root,"version");const auto* entries=json_member(root,"presets");if(!version||version->type!=JsonValue::Type::number||version->number!=preset_format_version||!entries||entries->type!=JsonValue::Type::array||entries->array.empty()){error=L"プリセットファイルの形式が正しくありません。";return false;}
+ std::vector<ExporterPreset> parsed;std::set<uint32_t> ids;std::set<std::wstring> names;for(const auto& entry:entries->array){const auto* id=json_member(entry,"id");const auto* settings_value=json_member(entry,"settings");ExporterPreset preset;if(!id||id->type!=JsonValue::Type::number||id->number<0||id->number>UINT_MAX||std::floor(id->number)!=id->number||!json_string(entry,"name",preset.name)||!settings_value||!parse_preset_settings(*settings_value,preset.settings)||!validate_preset_settings(preset.settings,error)){if(error.empty())error=L"プリセットファイルに不正な設定があります。";return false;}preset.id=uint32_t(id->number);if((preset.id==0)!=(preset.name==L"デフォルト")|| (preset.id!=0&&!preset_name_valid(trim_preset_name(preset.name),error)) || trim_preset_name(preset.name)!=preset.name || !ids.insert(preset.id).second || !names.insert(preset.name).second){if(error.empty())error=L"プリセットIDまたは名前が重複・不正です。";return false;}parsed.push_back(std::move(preset));}
+ if(!ids.count(0)){error=L"「デフォルト」プリセットがありません。";return false;}output=std::move(parsed);return true;
+}
+static bool write_preset_store(const std::vector<ExporterPreset>& presets){
+ std::wstring stored;if(!wide_from_utf8(serialize_preset_store(presets),stored))return false;HKEY key=nullptr;if(RegCreateKeyExW(HKEY_CURRENT_USER,preset_registry_key,0,nullptr,0,KEY_SET_VALUE,nullptr,&key,nullptr)!=ERROR_SUCCESS)return false;const LONG result=RegSetValueExW(key,L"data",0,REG_SZ,reinterpret_cast<const BYTE*>(stored.c_str()),DWORD((stored.size()+1)*sizeof(wchar_t)));RegCloseKey(key);return result==ERROR_SUCCESS;
+}
+static void load_preset_store(){
+ HKEY key=nullptr;DWORD type=0,size=0;if(RegOpenKeyExW(HKEY_CURRENT_USER,preset_registry_key,0,KEY_QUERY_VALUE,&key)!=ERROR_SUCCESS||RegQueryValueExW(key,L"data",nullptr,&type,nullptr,&size)!=ERROR_SUCCESS||type!=REG_SZ||size<sizeof(wchar_t)||size>4*1024*1024){if(key)RegCloseKey(key);exporter_presets={{0,L"デフォルト",Settings{}}};write_preset_store(exporter_presets);return;}std::vector<wchar_t> buffer(size/sizeof(wchar_t)+1,0);const bool read=RegQueryValueExW(key,L"data",nullptr,&type,reinterpret_cast<BYTE*>(buffer.data()),&size)==ERROR_SUCCESS;RegCloseKey(key);std::string data;std::wstring error;std::vector<ExporterPreset> parsed;if(!read||!utf8_from_wide(buffer.data(),data)||!parse_preset_store(data,parsed,error)){exporter_presets={{0,L"デフォルト",Settings{}}};return;}exporter_presets=std::move(parsed);
+}
 
 static std::wstring read_string(HKEY k,const wchar_t* name,const std::wstring& fallback) {
  DWORD type=0,size=0;
@@ -92,6 +176,33 @@ static std::vector<std::wstring> split_names(const std::wstring& input) {
   auto s=input.substr(p,end-p);if(!s.empty()&&s.back()==L'\r')s.pop_back();if(!s.empty())names.push_back(s);p=end+1;}
  return names;
 }
+static bool validate_preset_settings(const Settings& value,std::wstring& error){
+ std::set<int> layers;int64_t offset=0,merge=0,extension=0,gap=0,round=0;
+ if(!value.text&&!value.dialogue&&!value.srtrack){error=L"対象Objectを1つ以上選んでください。";return false;}
+ if(!value.all&&(!parse_layers(value.numbers,layers)||(layers.empty()&&split_names(value.names).empty()))){error=L"レイヤー番号または名前を指定してください。";return false;}
+ if(!parse_offset(value.offset,offset)||!parse_offset(value.merge_duration,merge)||!parse_offset(value.extension_duration,extension)||!parse_offset(value.gap_completion,gap)||!parse_offset(value.round_interval,round)||merge<0||extension<0||gap<0||round<0){error=L"秒数の設定が正しくありません。";return false;}
+ return true;
+}
+static bool save_preset_store(std::vector<ExporterPreset> next,std::wstring& error){
+ for(auto& preset:next){
+  preset.name=trim_preset_name(preset.name);
+  if(preset.id==0){if(preset.name!=L"デフォルト"){error=L"デフォルトプリセットが不正です。";return false;}}
+  else if(!preset_name_valid(preset.name,error))return false;
+  if(!validate_preset_settings(preset.settings,error))return false;
+ }
+ if(!write_preset_store(next)){error=L"プリセットを保存できませんでした。";return false;}
+ exporter_presets=std::move(next);return true;
+}
+static std::wstring next_automatic_preset_name(){for(unsigned n=1;;++n){const std::wstring name=L"設定 ("+std::to_wstring(n)+L")";if(!find_preset_name(name))return name;}}
+static uint32_t next_preset_id(){uint32_t id=1;while(find_preset(id)&&id<UINT_MAX)++id;return id;}
+void initialize_exporter_presets(){load_preset_store();}
+std::vector<ExporterPresetSummary> exporter_preset_summaries(){std::vector<ExporterPresetSummary> result;for(const auto& preset:exporter_presets)result.push_back({preset.id,preset.name});return result;}
+bool rename_exporter_preset(uint32_t id,const std::wstring& input,std::wstring& error){
+ if(id==0){error=L"デフォルトの名前は変更できません。";return false;}const auto* current=find_preset(id);if(!current){error=L"プリセットが見つかりません。";return false;}if(has_preset_newline(input)){error=L"プリセット名に改行は使えません。";return false;}const std::wstring name=trim_preset_name(input);if(!preset_name_valid(name,error))return false;if(has_duplicate_preset_name(name,id)){error=L"同じ名前のプリセットがあります。";return false;}auto next=exporter_presets;for(auto& preset:next)if(preset.id==id)preset.name=name;return save_preset_store(std::move(next),error);
+}
+bool delete_exporter_preset(uint32_t id,std::wstring& error){
+ if(id==0){error=L"デフォルトは削除できません。";return false;}if(!find_preset(id)){error=L"プリセットが見つかりません。";return false;}auto next=exporter_presets;next.erase(std::remove_if(next.begin(),next.end(),[id](const ExporterPreset& preset){return preset.id==id;}),next.end());return save_preset_store(std::move(next),error);
+}
 static constexpr int exporter_tab_id=1030;
 static HWND output_target_page;
 static HWND text_format_page;
@@ -129,6 +240,37 @@ static void enable_dialogue_script(HWND h){
 static void enable_merge_separator(HWND h){
  const BOOL enabled=is_checked(h,1058);
  for(const int id:{1059,1060,1061})EnableWindow(exporter_control(h,id),enabled);
+}
+static std::wstring format_seconds(int64_t milliseconds);
+static void set_seconds_text(HWND h,int id,const std::wstring& value);
+static constexpr uint32_t no_preset_id=UINT_MAX;
+static constexpr const wchar_t* preset_placeholder=L"プリセットを選択…";
+static uint32_t selected_preset_id=no_preset_id;
+static bool changing_preset_combo=false;
+static void apply_settings_to_dialog(HWND h,const Settings& value){
+ set_checked(h,1010,value.all);set_checked(h,1011,!value.all);set_checked(h,1018,value.range_all);set_checked(h,1019,!value.range_all);set_checked(h,1013,value.text);set_checked(h,1014,value.dialogue);set_checked(h,1017,value.srtrack);set_checked(h,1021,value.keep_ruby);set_checked(h,1022,value.keep_emoji);set_checked(h,1025,value.reflect_timing);set_checked(h,1055,value.dialogue_script);set_checked(h,1056,!value.dialogue_script_colon);set_checked(h,1057,value.dialogue_script_colon);set_checked(h,1058,value.merge_separator_enabled);set_checked(h,1059,value.merge_separator==MergeSeparator::newline);set_checked(h,1060,value.merge_separator==MergeSeparator::half_space);set_checked(h,1061,value.merge_separator==MergeSeparator::full_space);set_checked(h,1023,value.upper_layer_first);set_checked(h,1024,!value.upper_layer_first);set_checked(h,1028,value.round_timing);set_checked(h,1054,value.offset_enabled);
+ SetWindowTextW(exporter_control(h,1001),value.numbers.c_str());SetWindowTextW(exporter_control(h,1012),value.names.c_str());set_seconds_text(h,1002,value.offset);set_seconds_text(h,1016,value.merge_duration);set_seconds_text(h,1052,value.extension_duration);set_seconds_text(h,1027,value.gap_completion);set_seconds_text(h,1029,value.round_interval);enable_scope(h);enable_dialogue_script(h);enable_merge_separator(h);
+}
+static bool collect_dialog_settings(HWND h,Settings& next,bool show_error){
+ next=settings;next.all=is_checked(h,1010);next.range_all=is_checked(h,1018);next.text=is_checked(h,1013);next.dialogue=is_checked(h,1014);next.numbers=get_text(h,1001);next.names=get_text(h,1012);next.offset=get_text(h,1002);next.merge_duration=get_text(h,1016);next.extension_duration=get_text(h,1052);next.gap_completion=get_text(h,1027);next.round_interval=get_text(h,1029);next.srtrack=is_checked(h,1017);next.keep_ruby=is_checked(h,1021);next.keep_emoji=is_checked(h,1022);next.reflect_timing=is_checked(h,1025);next.dialogue_script=is_checked(h,1055);next.dialogue_script_colon=is_checked(h,1057);next.merge_separator_enabled=is_checked(h,1058);next.merge_separator=is_checked(h,1060)?MergeSeparator::half_space:is_checked(h,1061)?MergeSeparator::full_space:MergeSeparator::newline;next.upper_layer_first=is_checked(h,1023);next.round_timing=is_checked(h,1028);next.offset_enabled=is_checked(h,1054);
+ std::set<int> nums;int64_t off,merge,extension,gap,round_interval;
+ if(!next.text&&!next.dialogue&&!next.srtrack){if(show_error)MessageBoxW(h,L"対象オブジェクトを1つ以上選んでください。",L"入力エラー",MB_ICONWARNING);return false;}
+ if(!next.all&&(!parse_layers(next.numbers,nums)||(nums.empty()&&split_names(next.names).empty()))){if(show_error)MessageBoxW(h,L"レイヤー番号または名前を指定してください。番号の例: 3, 5, 8-10",L"入力エラー",MB_ICONWARNING);return false;}
+ if(!parse_offset(next.offset,off)||!parse_offset(next.merge_duration,merge)||!parse_offset(next.extension_duration,extension)||!parse_offset(next.gap_completion,gap)||!parse_offset(next.round_interval,round_interval)||merge<0||extension<0||gap<0||round_interval<0){if(show_error)MessageBoxW(h,L"秒数は小数点以下3桁までです。字幕結合時間、字幕延長時間、空白補完時間、クオンタイズは0.000秒以上にしてください。",L"入力エラー",MB_ICONWARNING);return false;}
+ next.offset=format_seconds(off);next.merge_duration=format_seconds(merge);next.extension_duration=format_seconds(extension);next.gap_completion=format_seconds(gap);next.round_interval=format_seconds(round_interval);return true;
+}
+static void populate_preset_combo(HWND h,uint32_t select_id=no_preset_id){
+ HWND combo=GetDlgItem(h,1070);changing_preset_combo=true;SendMessageW(combo,CB_RESETCONTENT,0,0);for(const auto& preset:exporter_presets){const LRESULT index=SendMessageW(combo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(preset.name.c_str()));SendMessageW(combo,CB_SETITEMDATA,index,preset.id);}
+ if(select_id!=no_preset_id){for(int index=0;index<int(SendMessageW(combo,CB_GETCOUNT,0,0));++index)if(uint32_t(SendMessageW(combo,CB_GETITEMDATA,index,0))==select_id){SendMessageW(combo,CB_SETCURSEL,index,0);break;}}
+ else {SendMessageW(combo,CB_SETCURSEL,WPARAM(-1),0);SetWindowTextW(combo,preset_placeholder);}changing_preset_combo=false;
+}
+static void select_preset_from_combo(HWND h){
+ HWND combo=GetDlgItem(h,1070);const int index=int(SendMessageW(combo,CB_GETCURSEL,0,0));if(index==CB_ERR){selected_preset_id=no_preset_id;return;}const uint32_t id=uint32_t(SendMessageW(combo,CB_GETITEMDATA,index,0));const auto* preset=find_preset(id);if(!preset){selected_preset_id=no_preset_id;return;}selected_preset_id=id;apply_settings_to_dialog(h,preset->settings);
+}
+static void save_preset_from_dialog(HWND h){
+ Settings next;if(!collect_dialog_settings(h,next,true))return;const std::wstring raw_name=get_text(h,1070);if(has_preset_newline(raw_name)){MessageBoxW(h,L"プリセット名に改行は使えません。",L"プリセットを保存",MB_ICONWARNING);return;}std::wstring name=trim_preset_name(raw_name);if(name==preset_placeholder)name.clear();ExporterPreset* target=selected_preset_id==no_preset_id?nullptr:find_preset(selected_preset_id);if(!target&& !name.empty())target=find_preset_name(name);
+ if(target&&target->id!=0){const std::wstring prompt=L"「"+target->name+L"」を現在の設定で上書きしますか？";if(MessageBoxW(h,prompt.c_str(),L"プリセットを保存",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;auto next_presets=exporter_presets;for(auto& preset:next_presets)if(preset.id==target->id)preset.settings=next;std::wstring error;if(!save_preset_store(std::move(next_presets),error)){MessageBoxW(h,error.c_str(),L"プリセットを保存",MB_ICONERROR);return;}selected_preset_id=target->id;populate_preset_combo(h,selected_preset_id);return;}
+ if(target&&target->id==0){if(selected_preset_id==0&&name==L"デフォルト")name.clear();else{MessageBoxW(h,L"「デフォルト」は予約済みの名前です。",L"プリセットを保存",MB_ICONWARNING);return;}}if(name.empty())name=next_automatic_preset_name();std::wstring error;if(!preset_name_valid(name,error)){MessageBoxW(h,error.c_str(),L"プリセットを保存",MB_ICONWARNING);return;}if(has_duplicate_preset_name(name)){MessageBoxW(h,L"同じ名前のプリセットがあります。",L"プリセットを保存",MB_ICONWARNING);return;}auto next_presets=exporter_presets;const uint32_t id=next_preset_id();next_presets.push_back({id,name,next});if(!save_preset_store(std::move(next_presets),error)){MessageBoxW(h,error.c_str(),L"プリセットを保存",MB_ICONERROR);return;}selected_preset_id=id;populate_preset_combo(h,id);
 }
 static WNDPROC original_next_proc=nullptr;
 static WNDPROC original_seconds_proc=nullptr;
@@ -250,23 +392,18 @@ static INT_PTR CALLBACK dialog(HWND h,UINT msg,WPARAM w,LPARAM lParam) {
  if(msg==WM_INITDIALOG){
   HWND tabs=GetDlgItem(h,exporter_tab_id);TCITEMW item{};item.mask=TCIF_TEXT;item.pszText=const_cast<LPWSTR>(L"出力対象");SendMessageW(tabs,TCM_FIRST+62,0,reinterpret_cast<LPARAM>(&item));item.pszText=const_cast<LPWSTR>(L"テキストの整形");SendMessageW(tabs,TCM_FIRST+62,1,reinterpret_cast<LPARAM>(&item));item.pszText=const_cast<LPWSTR>(L"時間の整形");SendMessageW(tabs,TCM_FIRST+62,2,reinterpret_cast<LPARAM>(&item));
   output_target_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(103),h,exporter_page,0);text_format_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(104),h,exporter_page,0);time_format_page=CreateDialogParamW(module_handle,MAKEINTRESOURCEW(110),h,exporter_page,0);RECT area{};GetClientRect(tabs,&area);TabCtrl_AdjustRect(tabs,FALSE,&area);MapWindowPoints(tabs,h,reinterpret_cast<POINT*>(&area),2);const int page_width=area.right-area.left,page_height=area.bottom-area.top;SetWindowPos(output_target_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);SetWindowPos(text_format_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);SetWindowPos(time_format_page,HWND_TOP,area.left,area.top,page_width,page_height,SWP_NOACTIVATE);TabCtrl_SetCurSel(tabs,0);show_exporter_tab(h,0);
-  set_checked(h,1010,settings.all);set_checked(h,1011,!settings.all);set_checked(h,1018,settings.range_all);set_checked(h,1019,!settings.range_all);set_checked(h,1013,settings.text);set_checked(h,1014,settings.dialogue);set_checked(h,1017,settings.srtrack);set_checked(h,1021,settings.keep_ruby);set_checked(h,1022,settings.keep_emoji);set_checked(h,1025,settings.reflect_timing);set_checked(h,1055,settings.dialogue_script);set_checked(h,1056,!settings.dialogue_script_colon);set_checked(h,1057,settings.dialogue_script_colon);set_checked(h,1058,settings.merge_separator_enabled);set_checked(h,1059,settings.merge_separator==MergeSeparator::newline);set_checked(h,1060,settings.merge_separator==MergeSeparator::half_space);set_checked(h,1061,settings.merge_separator==MergeSeparator::full_space);set_checked(h,1023,settings.upper_layer_first);set_checked(h,1024,!settings.upper_layer_first);set_checked(h,1028,settings.round_timing);set_checked(h,1054,settings.offset_enabled);
-  SetWindowTextW(exporter_control(h,1001),settings.numbers.c_str());SetWindowTextW(exporter_control(h,1012),settings.names.c_str());set_seconds_text(h,1002,settings.offset);set_seconds_text(h,1016,settings.merge_duration);set_seconds_text(h,1052,settings.extension_duration);set_seconds_text(h,1027,settings.gap_completion);set_seconds_text(h,1029,settings.round_interval);
+  apply_settings_to_dialog(h,settings);populate_preset_combo(h);selected_preset_id=no_preset_id;
   for(const int id:{1016,1052,1027,1029}){const auto previous=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(exporter_control(h,id),GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(seconds_edit_proc)));if(!original_seconds_proc)original_seconds_proc=previous;}
-  original_next_proc=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(GetDlgItem(h,1020),GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(next_button_proc)));enable_scope(h);enable_dialogue_script(h);enable_merge_separator(h);return TRUE;}
+  original_next_proc=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(GetDlgItem(h,1020),GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(next_button_proc)));return TRUE;}
  if(msg==WM_NOTIFY){const auto* notification=reinterpret_cast<const NMHDR*>(lParam);if(notification&&notification->idFrom==exporter_tab_id&&notification->code==TCN_SELCHANGE){show_exporter_tab(h,TabCtrl_GetCurSel(GetDlgItem(h,exporter_tab_id)));return TRUE;}}
  if(msg==WM_COMMAND&&(LOWORD(w)==1010||LOWORD(w)==1011)){enable_scope(h);return TRUE;}
  if(msg==WM_COMMAND&&LOWORD(w)==1055){enable_dialogue_script(h);return TRUE;}
  if(msg==WM_COMMAND&&LOWORD(w)==1058){enable_merge_separator(h);return TRUE;}
+ if(msg==WM_COMMAND&&LOWORD(w)==1070&&HIWORD(w)==CBN_SELCHANGE){select_preset_from_combo(h);return TRUE;}
+ if(msg==WM_COMMAND&&LOWORD(w)==1070&&HIWORD(w)==CBN_EDITCHANGE&&!changing_preset_combo){selected_preset_id=no_preset_id;return TRUE;}
+ if(msg==WM_COMMAND&&LOWORD(w)==1071&&HIWORD(w)==BN_CLICKED){save_preset_from_dialog(h);return TRUE;}
  if(msg==WM_COMMAND&&LOWORD(w)==IDOK)return TRUE;
- if(msg==WM_COMMAND&&LOWORD(w)==1020&&HIWORD(w)==BN_CLICKED){Settings next=settings;next.all=is_checked(h,1010);next.range_all=is_checked(h,1018);next.text=is_checked(h,1013);next.dialogue=is_checked(h,1014);
-  next.numbers=get_text(h,1001);next.names=get_text(h,1012);next.offset=get_text(h,1002);next.merge_duration=get_text(h,1016);next.extension_duration=get_text(h,1052);next.gap_completion=get_text(h,1027);next.round_interval=get_text(h,1029);next.srtrack=is_checked(h,1017);next.keep_ruby=is_checked(h,1021);next.keep_emoji=is_checked(h,1022);next.reflect_timing=is_checked(h,1025);next.dialogue_script=is_checked(h,1055);next.dialogue_script_colon=is_checked(h,1057);next.merge_separator_enabled=is_checked(h,1058);next.merge_separator=is_checked(h,1060)?MergeSeparator::half_space:is_checked(h,1061)?MergeSeparator::full_space:MergeSeparator::newline;next.upper_layer_first=is_checked(h,1023);next.round_timing=is_checked(h,1028);next.offset_enabled=is_checked(h,1054);
-  std::set<int> nums;int64_t off,merge,extension,gap,round_interval;
-  if(!next.text&&!next.dialogue&&!next.srtrack){MessageBoxW(h,L"対象オブジェクトを1つ以上選んでください。",L"入力エラー",MB_ICONWARNING);return TRUE;}
-  if(!next.all&&(!parse_layers(next.numbers,nums)||(nums.empty()&&split_names(next.names).empty()))){MessageBoxW(h,L"レイヤー番号または名前を指定してください。番号の例: 3, 5, 8-10",L"入力エラー",MB_ICONWARNING);return TRUE;}
-  if(!parse_offset(next.offset,off)||!parse_offset(next.merge_duration,merge)||!parse_offset(next.extension_duration,extension)||!parse_offset(next.gap_completion,gap)||!parse_offset(next.round_interval,round_interval)||merge<0||extension<0||gap<0||round_interval<0){MessageBoxW(h,L"秒数は小数点以下3桁までです。字幕結合時間、字幕延長時間、空白補完時間、クオンタイズは0.000秒以上にしてください。",L"入力エラー",MB_ICONWARNING);return TRUE;}
-  next.offset=format_seconds(off);next.merge_duration=format_seconds(merge);next.extension_duration=format_seconds(extension);next.gap_completion=format_seconds(gap);next.round_interval=format_seconds(round_interval);
-  settings=next;if(!save_settings())MessageBoxW(h,L"設定を保存できませんでした。今回の出力は続行できます。",L"設定保存",MB_ICONWARNING);EndDialog(h,IDOK);return TRUE;}
+ if(msg==WM_COMMAND&&LOWORD(w)==1020&&HIWORD(w)==BN_CLICKED){Settings next;if(!collect_dialog_settings(h,next,true))return TRUE;settings=next;if(!save_settings())MessageBoxW(h,L"設定を保存できませんでした。今回の出力は続行できます。",L"設定保存",MB_ICONWARNING);EndDialog(h,IDOK);return TRUE;}
  if((msg==WM_COMMAND&&LOWORD(w)==IDCANCEL)||msg==WM_CLOSE){EndDialog(h,IDCANCEL);return TRUE;}return FALSE;
 }
 static std::string decode_value(const char* raw){std::string out;for(size_t i=0;raw[i];++i){if(raw[i]=='\\'&&raw[i+1]){char n=raw[i+1];if(n=='n'){out+='\n';++i;continue;}if(n=='r'){++i;continue;}if(n=='\\'){out+='\\';++i;continue;}}out+=raw[i];}return out;}
@@ -291,6 +428,12 @@ static std::string merge_separator_text(){
 }
 static bool write_file(const wchar_t* path,const std::string& bytes){HANDLE f=CreateFileW(path,GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(f==INVALID_HANDLE_VALUE)return false;DWORD n=0;bool ok=bytes.size()<=MAXDWORD&&WriteFile(f,bytes.data(),DWORD(bytes.size()),&n,nullptr)&&n==bytes.size();if(!CloseHandle(f))ok=false;return ok;}
 static bool read_file(const wchar_t* path,std::string& bytes,size_t max_bytes=16*1024*1024){HANDLE f=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);if(f==INVALID_HANDLE_VALUE)return false;LARGE_INTEGER size{};bool ok=GetFileSizeEx(f,&size)&&size.QuadPart>=0&&static_cast<unsigned long long>(size.QuadPart)<=max_bytes; if(ok){bytes.resize(size_t(size.QuadPart));DWORD n=0;ok=bytes.empty()|| (ReadFile(f,bytes.data(),DWORD(bytes.size()),&n,nullptr)&&n==bytes.size());}CloseHandle(f);return ok;}
+bool export_exporter_presets(HWND owner,std::wstring& error){
+ wchar_t path[MAX_PATH]{};OPENFILENAMEW dialog{};dialog.lStructSize=sizeof(dialog);dialog.hwndOwner=owner;dialog.lpstrFilter=L"JSON ファイル (*.json)\0*.json\0\0";dialog.lpstrFile=path;dialog.nMaxFile=MAX_PATH;dialog.lpstrDefExt=L"json";dialog.Flags=OFN_OVERWRITEPROMPT|OFN_PATHMUSTEXIST;if(!GetSaveFileNameW(&dialog))return true;const std::string json=serialize_preset_store(exporter_presets);if(!write_file(path,json)){error=L"プリセットファイルを書き出せませんでした。";return false;}return true;
+}
+bool import_exporter_presets(HWND owner,std::wstring& error){
+ wchar_t path[MAX_PATH]{};OPENFILENAMEW dialog{};dialog.lStructSize=sizeof(dialog);dialog.hwndOwner=owner;dialog.lpstrFilter=L"JSON ファイル (*.json)\0*.json\0\0";dialog.lpstrFile=path;dialog.nMaxFile=MAX_PATH;dialog.lpstrDefExt=L"json";dialog.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST;if(!GetOpenFileNameW(&dialog))return true;std::string json;if(!read_file(path,json)){error=L"プリセットファイルを読み込めませんでした。";return false;}std::vector<ExporterPreset> imported;if(!parse_preset_store(json,imported,error))return false;if(MessageBoxW(owner,L"現在のプリセットはすべて置き換えられます。続行しますか？",L"プリセットをインポート",MB_YESNO|MB_ICONWARNING)!=IDYES)return true;if(!write_preset_store(imported)){error=L"プリセットを保存できませんでした。現在のプリセットは変更されていません。";return false;}exporter_presets=std::move(imported);return true;
+}
 static bool utf8_to_wide(const std::string& input,std::wstring& output){if(input.empty()){output.clear();return true;}int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,input.data(),int(input.size()),nullptr,0);if(!n)return false;output.resize(n);return MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,input.data(),int(input.size()),output.data(),n)==n;}
 static bool find_scene_output_file(const std::string& project,int scene_id,std::string& output_file){
  const std::string section="[scene."+std::to_string(scene_id)+"]";bool in_scene=false;size_t pos=0;
@@ -533,4 +676,4 @@ static void export_subtitles(EDIT_SECTION* edit){
 }
 BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID){if(reason==DLL_PROCESS_ATTACH){module_handle=instance;initialize_importer(instance);}return TRUE;}
 extern "C" __declspec(dllexport) COMMON_PLUGIN_TABLE* GetCommonPluginTable(){static COMMON_PLUGIN_TABLE t{L"SRTrack",L"SRT 字幕の出力と同名 SRT の取込を支援します"};return &t;}
-extern "C" __declspec(dllexport) void RegisterPlugin(HOST_APP_TABLE* host){INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_TAB_CLASSES};InitCommonControlsEx(&controls);load_settings();export_edit_handle=host->create_edit_handle();host->register_export_menu(L"SRTrack Exporter",export_subtitles);register_importer(host);}
+extern "C" __declspec(dllexport) void RegisterPlugin(HOST_APP_TABLE* host){INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_TAB_CLASSES};InitCommonControlsEx(&controls);load_settings();initialize_exporter_presets();export_edit_handle=host->create_edit_handle();host->register_export_menu(L"SRTrack Exporter",export_subtitles);register_importer(host);}

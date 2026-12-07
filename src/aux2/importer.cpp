@@ -10,6 +10,7 @@
 
 #include "diagnostics.h"
 #include "importer.h"
+#include "exporter_presets.h"
 #include "../../third_party/aviutl2-sdk/plugin2.h"
 
 namespace {
@@ -32,6 +33,7 @@ struct ImporterSettings {
 ImporterSettings importer_settings;
 constexpr int settings_tab_id = 2010;
 HWND settings_page = nullptr;
+HWND presets_page = nullptr;
 HWND diagnostics_page = nullptr;
 
 bool read_dword(HKEY key, const wchar_t* name, bool fallback) {
@@ -238,8 +240,46 @@ HWND settings_control(HWND dialog, int id) {
   HWND control = GetDlgItem(dialog, id);
   if (control) return control;
   if (settings_page && (control = GetDlgItem(settings_page, id))) return control;
+  if (presets_page && (control = GetDlgItem(presets_page, id))) return control;
   if (diagnostics_page && (control = GetDlgItem(diagnostics_page, id))) return control;
   return nullptr;
+}
+
+uint32_t selected_preset_id(HWND dialog) {
+  HWND list = settings_control(dialog, 2101);
+  const int selection = list ? static_cast<int>(SendMessageW(list, LB_GETCURSEL, 0, 0)) : LB_ERR;
+  if (selection == LB_ERR) return UINT_MAX;
+  return static_cast<uint32_t>(SendMessageW(list, LB_GETITEMDATA, selection, 0));
+}
+
+std::wstring selected_preset_name(HWND dialog) {
+  HWND list = settings_control(dialog, 2101);
+  const int selection = list ? static_cast<int>(SendMessageW(list, LB_GETCURSEL, 0, 0)) : LB_ERR;
+  if (selection == LB_ERR) return {};
+  const int length = static_cast<int>(SendMessageW(list, LB_GETTEXTLEN, selection, 0));
+  std::vector<wchar_t> value(static_cast<size_t>(length) + 1);
+  SendMessageW(list, LB_GETTEXT, selection, reinterpret_cast<LPARAM>(value.data()));
+  return value.data();
+}
+
+void refresh_preset_list(HWND dialog, uint32_t select_id = UINT_MAX) {
+  HWND list = settings_control(dialog, 2101);
+  if (!list) return;
+  SendMessageW(list, LB_RESETCONTENT, 0, 0);
+  for (const auto& preset : exporter_preset_summaries()) {
+    const LRESULT index = SendMessageW(list, LB_ADDSTRING, 0,
+                                       reinterpret_cast<LPARAM>(preset.name.c_str()));
+    SendMessageW(list, LB_SETITEMDATA, index, preset.id);
+    if (preset.id == select_id) SendMessageW(list, LB_SETCURSEL, index, 0);
+  }
+  if (SendMessageW(list, LB_GETCURSEL, 0, 0) == LB_ERR &&
+      SendMessageW(list, LB_GETCOUNT, 0, 0) > 0) {
+    SendMessageW(list, LB_SETCURSEL, 0, 0);
+  }
+  const bool editable = selected_preset_id(dialog) != 0 &&
+                        selected_preset_id(dialog) != UINT_MAX;
+  EnableWindow(settings_control(dialog, 2102), editable);
+  EnableWindow(settings_control(dialog, 2103), editable);
 }
 
 void enable_srt_object_choices(HWND dialog) {
@@ -251,11 +291,43 @@ void enable_srt_object_choices(HWND dialog) {
 
 void show_settings_tab(HWND dialog, int tab) {
   ShowWindow(settings_page, tab == 0 ? SW_SHOW : SW_HIDE);
-  ShowWindow(diagnostics_page, tab == 1 ? SW_SHOW : SW_HIDE);
+  ShowWindow(presets_page, tab == 1 ? SW_SHOW : SW_HIDE);
+  ShowWindow(diagnostics_page, tab == 2 ? SW_SHOW : SW_HIDE);
 }
 
 INT_PTR CALLBACK settings_page_dialog(HWND page, UINT message, WPARAM wparam, LPARAM lparam) {
   if (message == WM_COMMAND) return SendMessageW(GetParent(page), message, wparam, lparam);
+  return FALSE;
+}
+
+struct RenamePresetDialogData { uint32_t id; std::wstring name; };
+
+INT_PTR CALLBACK rename_preset_dialog(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+  if (message == WM_INITDIALOG) {
+    SetWindowLongPtrW(dialog, GWLP_USERDATA, lparam);
+    const auto* data = reinterpret_cast<const RenamePresetDialogData*>(lparam);
+    SetWindowTextW(GetDlgItem(dialog, 2110), data->name.c_str());
+    SendMessageW(GetDlgItem(dialog, 2110), EM_SETSEL, 0, -1);
+    return TRUE;
+  }
+  if (message == WM_COMMAND && LOWORD(wparam) == IDOK) {
+    const auto* data = reinterpret_cast<const RenamePresetDialogData*>(GetWindowLongPtrW(dialog, GWLP_USERDATA));
+    const int length = GetWindowTextLengthW(GetDlgItem(dialog, 2110));
+    std::vector<wchar_t> name(static_cast<size_t>(length) + 1);
+    GetWindowTextW(GetDlgItem(dialog, 2110), name.data(), length + 1);
+    std::wstring error;
+    if (!data || !rename_exporter_preset(data->id, name.data(), error)) {
+      MessageBoxW(dialog, error.empty() ? L"プリセット名を変更できませんでした。" : error.c_str(),
+                  L"プリセット名を変更", MB_ICONWARNING);
+      return TRUE;
+    }
+    EndDialog(dialog, IDOK);
+    return TRUE;
+  }
+  if ((message == WM_COMMAND && LOWORD(wparam) == IDCANCEL) || message == WM_CLOSE) {
+    EndDialog(dialog, IDCANCEL);
+    return TRUE;
+  }
   return FALSE;
 }
 
@@ -268,10 +340,14 @@ INT_PTR CALLBACK importer_settings_dialog(HWND dialog, UINT message,
       item.mask = TCIF_TEXT;
       item.pszText = const_cast<LPWSTR>(L"設定");
       SendMessageW(tabs, TCM_INSERTITEMW, 0, reinterpret_cast<LPARAM>(&item));
-      item.pszText = const_cast<LPWSTR>(L"診断ログ");
+      item.pszText = const_cast<LPWSTR>(L"プリセット管理");
       SendMessageW(tabs, TCM_INSERTITEMW, 1, reinterpret_cast<LPARAM>(&item));
+      item.pszText = const_cast<LPWSTR>(L"診断ログ");
+      SendMessageW(tabs, TCM_INSERTITEMW, 2, reinterpret_cast<LPARAM>(&item));
       settings_page = CreateDialogParamW(module_instance, MAKEINTRESOURCEW(106), dialog,
                                           settings_page_dialog, 0);
+      presets_page = CreateDialogParamW(module_instance, MAKEINTRESOURCEW(111), dialog,
+                                         settings_page_dialog, 0);
       diagnostics_page = CreateDialogParamW(module_instance, MAKEINTRESOURCEW(107), dialog,
                                              settings_page_dialog, 0);
       RECT area{};
@@ -281,6 +357,7 @@ INT_PTR CALLBACK importer_settings_dialog(HWND dialog, UINT message,
       const int width = area.right - area.left;
       const int height = area.bottom - area.top;
       SetWindowPos(settings_page, HWND_TOP, area.left, area.top, width, height, SWP_NOACTIVATE);
+      SetWindowPos(presets_page, HWND_TOP, area.left, area.top, width, height, SWP_NOACTIVATE);
       SetWindowPos(diagnostics_page, HWND_TOP, area.left, area.top, width, height, SWP_NOACTIVATE);
       TabCtrl_SetCurSel(tabs, 0);
       show_settings_tab(dialog, 0);
@@ -294,6 +371,7 @@ INT_PTR CALLBACK importer_settings_dialog(HWND dialog, UINT message,
                    importer_settings.preview_diagnostics ? BST_CHECKED : BST_UNCHECKED, 0);
       CheckRadioButton(settings_page, 2003, 2004, importer_settings.fix ? 2004 : 2003);
       enable_srt_object_choices(dialog);
+      refresh_preset_list(dialog);
       refresh_diagnostic_log(dialog);
       return TRUE;
     }
@@ -309,6 +387,50 @@ INT_PTR CALLBACK importer_settings_dialog(HWND dialog, UINT message,
     case WM_COMMAND:
       if (LOWORD(wparam) == 2002) {
         enable_srt_object_choices(dialog);
+        return TRUE;
+      }
+      if (LOWORD(wparam) == 2101 && HIWORD(wparam) == LBN_SELCHANGE) {
+        refresh_preset_list(dialog, selected_preset_id(dialog));
+        return TRUE;
+      }
+      if (LOWORD(wparam) == 2102) {
+        const uint32_t id = selected_preset_id(dialog);
+        if (id == 0 || id == UINT_MAX) return TRUE;
+        RenamePresetDialogData data{id, selected_preset_name(dialog)};
+        if (DialogBoxParamW(module_instance, MAKEINTRESOURCEW(112), dialog,
+                            rename_preset_dialog, reinterpret_cast<LPARAM>(&data)) == IDOK) {
+          refresh_preset_list(dialog, id);
+        }
+        return TRUE;
+      }
+      if (LOWORD(wparam) == 2103) {
+        const uint32_t id = selected_preset_id(dialog);
+        const std::wstring name = selected_preset_name(dialog);
+        if (id == 0 || id == UINT_MAX) return TRUE;
+        const std::wstring prompt = L"「" + name + L"」を削除しますか？";
+        if (MessageBoxW(dialog, prompt.c_str(), L"プリセットを削除", MB_YESNO | MB_ICONWARNING) == IDYES) {
+          std::wstring error;
+          if (!delete_exporter_preset(id, error)) {
+            MessageBoxW(dialog, error.empty() ? L"プリセットを削除できませんでした。" : error.c_str(),
+                        L"プリセットを削除", MB_ICONERROR);
+          }
+          refresh_preset_list(dialog);
+        }
+        return TRUE;
+      }
+      if (LOWORD(wparam) == 2104) {
+        std::wstring error;
+        if (!export_exporter_presets(dialog, error)) {
+          MessageBoxW(dialog, error.c_str(), L"プリセットをエクスポート", MB_ICONERROR);
+        }
+        return TRUE;
+      }
+      if (LOWORD(wparam) == 2105) {
+        std::wstring error;
+        if (!import_exporter_presets(dialog, error)) {
+          MessageBoxW(dialog, error.c_str(), L"プリセットをインポート", MB_ICONERROR);
+        }
+        refresh_preset_list(dialog);
         return TRUE;
       }
       if (LOWORD(wparam) == 2006) {
