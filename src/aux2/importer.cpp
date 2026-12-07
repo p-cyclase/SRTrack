@@ -407,6 +407,15 @@ INT_PTR CALLBACK importer_settings_dialog(HWND dialog, UINT message,
         const uint32_t id = selected_preset_id(dialog);
         const std::wstring name = selected_preset_name(dialog);
         if (id == 0 || id == UINT_MAX) return TRUE;
+        HWND list = settings_control(dialog, 2101);
+        const int selection = static_cast<int>(SendMessageW(list, LB_GETCURSEL, 0, 0));
+        const int count = static_cast<int>(SendMessageW(list, LB_GETCOUNT, 0, 0));
+        uint32_t next_id = 0;
+        if (selection + 1 < count) {
+          next_id = static_cast<uint32_t>(SendMessageW(list, LB_GETITEMDATA, selection + 1, 0));
+        } else if (selection > 0) {
+          next_id = static_cast<uint32_t>(SendMessageW(list, LB_GETITEMDATA, selection - 1, 0));
+        }
         const std::wstring prompt = L"「" + name + L"」を削除しますか？";
         if (MessageBoxW(dialog, prompt.c_str(), L"プリセットを削除", MB_YESNO | MB_ICONWARNING) == IDYES) {
           std::wstring error;
@@ -414,7 +423,7 @@ INT_PTR CALLBACK importer_settings_dialog(HWND dialog, UINT message,
             MessageBoxW(dialog, error.empty() ? L"プリセットを削除できませんでした。" : error.c_str(),
                         L"プリセットを削除", MB_ICONERROR);
           }
-          refresh_preset_list(dialog);
+          refresh_preset_list(dialog, next_id);
         }
         return TRUE;
       }
