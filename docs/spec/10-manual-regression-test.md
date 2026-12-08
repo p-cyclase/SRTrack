@@ -18,6 +18,7 @@ tests/
     SRTrack-Regression.aup2
     README.md
     checklist.md
+    settings.json
     fixtures/
       regression-video.mp4  # ローカル配置・Git管理外
       regression-video.srt  # Git管理
@@ -26,6 +27,7 @@ tests/
     SRTrack-Diagnostics.aup2
     README.md
     checklist.md
+    settings.json
     fixtures/
       diagnostic-partial.srt
       empty.srt
@@ -35,6 +37,7 @@ tests/
 - `.aup2`とSRT fixtureはGit管理する。動画fixtureは容量・作成日時などの環境差を持つためGit管理せず、各開発環境へ同じ名前でローカル配置する。
 - AviUtl2が保存する`.aup2`の参照先は現時点では絶対パスである。別環境で開く場合は、`fixtures/`内の同名ファイルを指定し直す手順を`README.md`に案内する。
 - 実動画や個人制作物、外部プラグインの配布物は同梱しない。Exporterが生成するSRTとPSDToolKitの生成物もGit管理しない。
+- `settings.json`は、それぞれのチェックリストで使うExporterプリセット一覧である。`SRTrack 設定`の`プリセット管理`からインポートして使用する。インポートは現在のプリセット一覧を置き換えるため、必要なら事前に自分の一覧をエクスポートする。
 
 ## 10.3 基準設定
 
