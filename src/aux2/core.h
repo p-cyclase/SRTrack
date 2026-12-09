@@ -547,6 +547,7 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
     double speed = initial_speed;
     int visible_count = 0;
     bool active = false;
+    bool wait_boundary = false;
     double active_start = cursor;
     std::string active_text;
     const std::string prefix = decoration ? decoration->prefix : std::string{};
@@ -574,15 +575,22 @@ inline std::vector<TimedBlock> build_timing_controlled_text(
             cursor += control.value * multiplier * 1000.0;
             if (control.type == 'c') {
                 finish();
+                wait_boundary = false;
                 visible_count = 0;
                 if (index + 1 < tokens.size() && tokens[index + 1].line_break) ++index;
                 continue;
             }
-            // A wait advances timing only.  It neither creates an SRT
-            // candidate nor changes the current candidate's body.
+            // A wait becomes a boundary only if a later display character
+            // starts another caption.  This avoids empty cues for trailing
+            // or consecutive waits.
+            if (control.type == 'w' && active) wait_boundary = true;
             continue;
         }
+        const bool starts_visible_text = !token.line_break &&
+                                         (token.visible_units > 0 || !token.output.empty());
         if (cursor < object_end) {
+            if (wait_boundary && active && starts_visible_text) finish();
+            if (starts_visible_text) wait_boundary = false;
             if (!active && !token.line_break && !token.output.empty()) {
                 active = true;
                 active_start = cursor;
