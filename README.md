@@ -8,7 +8,7 @@ SRTrack Objectは編集画面でプレビューを表示でき、レンダリン
 
 ## バージョン
 
-- 最新公開版：[v0.2.1](https://github.com/p-cyclase/SRTrack/releases/tag/v0.2.1)（2026/12/06）
+- 最新公開版：[v0.2.2](https://github.com/p-cyclase/SRTrack/releases/tag/v0.2.2)（2026/12/09）
 
 ## 試験版について
 

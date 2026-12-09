@@ -2,7 +2,7 @@
 
 この変更履歴は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) の形式を参考にする。各公開版の正確な配布物は GitHub Releases のタグと ZIP を正とする。
 
-## [Unreleased]
+## [0.2.2] - 2026-12-09
 
 ### Added
 
