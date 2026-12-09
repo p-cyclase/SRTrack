@@ -59,10 +59,10 @@ effect.name=動画ファイル
 [layer.1]
 layer=1
 name=SRTrack diagnostics
-[1]
+[9]
 layer=1
 frame=0,89
-[1.0]
+[9.0]
 effect.name=SRTrackObject(fix)
 SRT ファイル=C:\Codex\SRTrack\tests\manual\fixtures\fix.srt
 再生位置=0.000
@@ -70,7 +70,7 @@ SRT ファイル=C:\Codex\SRTrack\tests\manual\fixtures\fix.srt
 ループ再生=0
 全長=0.000
 字幕プレビュー=1
-[1.1]
+[9.1]
 effect.name=標準描画
 [2]
 layer=1
