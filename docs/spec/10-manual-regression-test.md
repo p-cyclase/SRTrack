@@ -31,6 +31,8 @@ tests/
     fixtures/
       diagnostic-partial.srt
       empty.srt
+      diagnostic-unordered.srt
+      importer-no-duration.srt  # Importer単体確認用。現行AUP2では未使用
 ```
 
 - 素材は短い自作動画と、権利関係が明確なテスト字幕だけを使う。基準動画にはSRTの各区間と対応する表示を含め、Previewを目視比較できるようにする。
@@ -38,6 +40,7 @@ tests/
 - AviUtl2が保存する`.aup2`の参照先は現時点では絶対パスである。別環境で開く場合は、`fixtures/`内の同名ファイルを指定し直す手順を`README.md`に案内する。
 - 実動画や個人制作物、外部プラグインの配布物は同梱しない。Exporterが生成するSRTとPSDToolKitの生成物もGit管理しない。
 - `settings.json`は、それぞれのチェックリストで使うExporterプリセット一覧である。`SRTrack 設定`の`プリセット管理`からインポートして使用する。インポートは現在のプリセット一覧を置き換えるため、必要なら事前に自分の一覧をエクスポートする。
+- `diagnostics/fixtures/importer-no-duration.srt`は、終了時刻を取得できないSRT単体取込の将来の手動確認に備えて保全する。現行の正常系・異常系AUP2には配置せず、Importerの空シーンでの確認に使う。
 
 ## 10.3 基準設定
 
