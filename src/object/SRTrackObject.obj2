@@ -85,7 +85,7 @@ local function preview_text(captions, source_time)
         -- External SRT blocks preserve their file order and need not be sorted
         -- by start time, so every parsed caption must be considered here.
         if caption.start <= source_time and source_time < caption.finish then
-            active[#active + 1] = caption.text
+            active[#active + 1] = "[SRTrack] " .. caption.text
         end
     end
     return table.concat(active, "\n")
@@ -269,7 +269,7 @@ else
             if text == "" then
                 if diagnostic then draw_preview("", 0xffffff, 0x000000, diagnostic) else clear_preview() end
             else
-                draw_preview("[SRTrack] " .. text, 0xffffff, 0x000000, diagnostic)
+                draw_preview(text, 0xffffff, 0x000000, diagnostic)
             end
         end
     end

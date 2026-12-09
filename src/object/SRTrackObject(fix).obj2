@@ -102,8 +102,8 @@ else
             if loop then now=now%(source_duration*1000) end
             local detail=diagnostic(now)
             local text={}
-            for _,c in ipairs(parsed) do if c.a<=now and now<c.b then text[#text+1]=c.text end end
-            if #text==0 then if detail then draw("",nil,detail) else clear() end else draw("[SRTrack] "..table.concat(text,"\n"),nil,detail) end
+            for _,c in ipairs(parsed) do if c.a<=now and now<c.b then text[#text+1]="[SRTrack] "..c.text end end
+            if #text==0 then if detail then draw("",nil,detail) else clear() end else draw(table.concat(text,"\n"),nil,detail) end
         end
     end
 end
