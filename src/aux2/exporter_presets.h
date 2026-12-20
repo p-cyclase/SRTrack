@@ -11,7 +11,7 @@ struct Settings {
   bool keep_ruby = true, keep_emoji = true, reflect_timing = true;
   bool dialogue_script = false, dialogue_script_colon = false;
   bool merge_separator_enabled = false, upper_layer_first = true;
-  bool round_timing = false, offset_enabled = false;
+  bool round_timing = false, offset_enabled = false, name_regex = false;
   MergeSeparator merge_separator = MergeSeparator::newline;
   std::wstring numbers = L"", names = L"", offset = L"0.000";
   std::wstring merge_duration = L"1.000", extension_duration = L"1.000";

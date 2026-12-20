@@ -11,6 +11,7 @@
 #include <cctype>
 #include <cwctype>
 #include <map>
+#include <regex>
 #include <set>
 #include <string>
 #include <vector>
@@ -30,7 +31,7 @@ static constexpr wchar_t preset_registry_key[]=L"Software\\SRTrack\\ExporterPres
 
 struct ExporterPreset { uint32_t id=0; std::wstring name; Settings settings; };
 static std::vector<ExporterPreset> exporter_presets;
-static constexpr uint32_t preset_format_version=1;
+static constexpr uint32_t preset_format_version=2;
 
 static bool utf8_from_wide(const std::wstring& input,std::string& output){
  if(input.empty()){output.clear();return true;}
@@ -69,11 +70,11 @@ static void append_json_bool(std::string& output,const char* name,bool value){ap
 static void append_json_text(std::string& output,const char* name,const std::wstring& value){append_json_string(output,std::wstring(name,name+strlen(name)));output.push_back(':');append_json_string(output,value);}
 static void append_json_settings(std::string& output,const Settings& value){
  output.push_back('{');
- append_json_bool(output,"all",value.all);output.push_back(',');append_json_bool(output,"range_all",value.range_all);output.push_back(',');append_json_bool(output,"text",value.text);output.push_back(',');append_json_bool(output,"dialogue",value.dialogue);output.push_back(',');append_json_bool(output,"srtrack",value.srtrack);output.push_back(',');append_json_bool(output,"keep_ruby",value.keep_ruby);output.push_back(',');append_json_bool(output,"keep_emoji",value.keep_emoji);output.push_back(',');append_json_bool(output,"reflect_timing",value.reflect_timing);output.push_back(',');append_json_bool(output,"dialogue_script",value.dialogue_script);output.push_back(',');append_json_bool(output,"dialogue_script_colon",value.dialogue_script_colon);output.push_back(',');append_json_bool(output,"merge_separator_enabled",value.merge_separator_enabled);output.push_back(',');append_json_bool(output,"upper_layer_first",value.upper_layer_first);output.push_back(',');append_json_bool(output,"round_timing",value.round_timing);output.push_back(',');append_json_bool(output,"offset_enabled",value.offset_enabled);output.push_back(',');
+ append_json_bool(output,"all",value.all);output.push_back(',');append_json_bool(output,"range_all",value.range_all);output.push_back(',');append_json_bool(output,"text",value.text);output.push_back(',');append_json_bool(output,"dialogue",value.dialogue);output.push_back(',');append_json_bool(output,"srtrack",value.srtrack);output.push_back(',');append_json_bool(output,"keep_ruby",value.keep_ruby);output.push_back(',');append_json_bool(output,"keep_emoji",value.keep_emoji);output.push_back(',');append_json_bool(output,"reflect_timing",value.reflect_timing);output.push_back(',');append_json_bool(output,"dialogue_script",value.dialogue_script);output.push_back(',');append_json_bool(output,"dialogue_script_colon",value.dialogue_script_colon);output.push_back(',');append_json_bool(output,"merge_separator_enabled",value.merge_separator_enabled);output.push_back(',');append_json_bool(output,"upper_layer_first",value.upper_layer_first);output.push_back(',');append_json_bool(output,"round_timing",value.round_timing);output.push_back(',');append_json_bool(output,"offset_enabled",value.offset_enabled);output.push_back(',');append_json_bool(output,"name_regex",value.name_regex);output.push_back(',');
  append_json_text(output,"merge_separator",value.merge_separator==MergeSeparator::half_space?L"half_space":value.merge_separator==MergeSeparator::full_space?L"full_space":L"newline");output.push_back(',');append_json_text(output,"numbers",value.numbers);output.push_back(',');append_json_text(output,"names",value.names);output.push_back(',');append_json_text(output,"offset",value.offset);output.push_back(',');append_json_text(output,"merge_duration",value.merge_duration);output.push_back(',');append_json_text(output,"extension_duration",value.extension_duration);output.push_back(',');append_json_text(output,"gap_completion",value.gap_completion);output.push_back(',');append_json_text(output,"round_interval",value.round_interval);output.push_back('}');
 }
 static std::string serialize_preset_store(const std::vector<ExporterPreset>& presets){
- std::string output=R"({"version":1,"presets":[)";for(size_t i=0;i<presets.size();++i){if(i)output.push_back(',');output+=R"({"id":)"+std::to_string(presets[i].id)+R"(,"name":)";append_json_string(output,presets[i].name);output+=R"(,"settings":)";append_json_settings(output,presets[i].settings);output.push_back('}');}output+="]}";return output;
+ std::string output=R"({"version":)"+std::to_string(preset_format_version)+R"(,"presets":[)";for(size_t i=0;i<presets.size();++i){if(i)output.push_back(',');output+=R"({"id":)"+std::to_string(presets[i].id)+R"(,"name":)";append_json_string(output,presets[i].name);output+=R"(,"settings":)";append_json_settings(output,presets[i].settings);output.push_back('}');}output+="]}";return output;
 }
 
 struct JsonValue { enum class Type { null_value, boolean, number, string, array, object }; Type type=Type::null_value; bool boolean=false; double number=0; std::string string; std::vector<JsonValue> array; std::map<std::string,JsonValue> object; };
@@ -98,14 +99,15 @@ static const JsonValue* json_member(const JsonValue& value,const char* key){if(v
 static bool json_bool(const JsonValue& object,const char* key,bool& output){const auto* value=json_member(object,key);if(!value||value->type!=JsonValue::Type::boolean)return false;output=value->boolean;return true;}
 static bool json_string(const JsonValue& object,const char* key,std::wstring& output){const auto* value=json_member(object,key);return value&&value->type==JsonValue::Type::string&&wide_from_utf8(value->string,output);}
 static bool validate_preset_settings(const Settings& value,std::wstring& error);
-static bool parse_preset_settings(const JsonValue& object,Settings& output){
+static bool parse_preset_settings(const JsonValue& object,Settings& output,bool legacy_format){
  if(object.type!=JsonValue::Type::object)return false;Settings next;
  if(!json_bool(object,"all",next.all)||!json_bool(object,"range_all",next.range_all)||!json_bool(object,"text",next.text)||!json_bool(object,"dialogue",next.dialogue)||!json_bool(object,"srtrack",next.srtrack)||!json_bool(object,"keep_ruby",next.keep_ruby)||!json_bool(object,"keep_emoji",next.keep_emoji)||!json_bool(object,"reflect_timing",next.reflect_timing)||!json_bool(object,"dialogue_script",next.dialogue_script)||!json_bool(object,"dialogue_script_colon",next.dialogue_script_colon)||!json_bool(object,"merge_separator_enabled",next.merge_separator_enabled)||!json_bool(object,"upper_layer_first",next.upper_layer_first)||!json_bool(object,"round_timing",next.round_timing)||!json_bool(object,"offset_enabled",next.offset_enabled)||!json_string(object,"numbers",next.numbers)||!json_string(object,"names",next.names)||!json_string(object,"offset",next.offset)||!json_string(object,"merge_duration",next.merge_duration)||!json_string(object,"extension_duration",next.extension_duration)||!json_string(object,"gap_completion",next.gap_completion)||!json_string(object,"round_interval",next.round_interval))return false;
+ if(legacy_format)next.name_regex=false;else if(!json_bool(object,"name_regex",next.name_regex))return false;
  std::wstring separator;if(!json_string(object,"merge_separator",separator))return false;next.merge_separator=separator==L"half_space"?MergeSeparator::half_space:separator==L"full_space"?MergeSeparator::full_space:separator==L"newline"?MergeSeparator::newline:MergeSeparator::newline;if(separator!=L"newline"&&separator!=L"half_space"&&separator!=L"full_space")return false;output=std::move(next);return true;
 }
 static bool parse_preset_store(const std::string& json,std::vector<ExporterPreset>& output,std::wstring& error){
- JsonValue root;if(!JsonParser(json).parse(root)){error=L"JSONの形式が正しくありません。";return false;}const auto* version=json_member(root,"version");const auto* entries=json_member(root,"presets");if(!version||version->type!=JsonValue::Type::number||version->number!=preset_format_version||!entries||entries->type!=JsonValue::Type::array||entries->array.empty()){error=L"プリセットファイルの形式が正しくありません。";return false;}
- std::vector<ExporterPreset> parsed;std::set<uint32_t> ids;std::set<std::wstring> names;for(const auto& entry:entries->array){const auto* id=json_member(entry,"id");const auto* settings_value=json_member(entry,"settings");ExporterPreset preset;if(!id||id->type!=JsonValue::Type::number||id->number<0||id->number>UINT_MAX||std::floor(id->number)!=id->number||!json_string(entry,"name",preset.name)||!settings_value||!parse_preset_settings(*settings_value,preset.settings)||!validate_preset_settings(preset.settings,error)){if(error.empty())error=L"プリセットファイルに不正な設定があります。";return false;}preset.id=uint32_t(id->number);if((preset.id==0)!=(preset.name==L"デフォルト")|| (preset.id!=0&&!preset_name_valid(trim_preset_name(preset.name),error)) || trim_preset_name(preset.name)!=preset.name || !ids.insert(preset.id).second || !names.insert(preset.name).second){if(error.empty())error=L"プリセットIDまたは名前が重複・不正です。";return false;}parsed.push_back(std::move(preset));}
+ JsonValue root;if(!JsonParser(json).parse(root)){error=L"JSONの形式が正しくありません。";return false;}const auto* version=json_member(root,"version");const auto* entries=json_member(root,"presets");if(!version||version->type!=JsonValue::Type::number||(version->number!=1&&version->number!=preset_format_version)||!entries||entries->type!=JsonValue::Type::array||entries->array.empty()){error=L"プリセットファイルの形式が正しくありません。";return false;}const bool legacy_format=version->number==1;
+ std::vector<ExporterPreset> parsed;std::set<uint32_t> ids;std::set<std::wstring> names;for(const auto& entry:entries->array){const auto* id=json_member(entry,"id");const auto* settings_value=json_member(entry,"settings");ExporterPreset preset;if(!id||id->type!=JsonValue::Type::number||id->number<0||id->number>UINT_MAX||std::floor(id->number)!=id->number||!json_string(entry,"name",preset.name)||!settings_value||!parse_preset_settings(*settings_value,preset.settings,legacy_format)||!validate_preset_settings(preset.settings,error)){if(error.empty())error=L"プリセットファイルに不正な設定があります。";return false;}preset.id=uint32_t(id->number);if((preset.id==0)!=(preset.name==L"デフォルト")|| (preset.id!=0&&!preset_name_valid(trim_preset_name(preset.name),error)) || trim_preset_name(preset.name)!=preset.name || !ids.insert(preset.id).second || !names.insert(preset.name).second){if(error.empty())error=L"プリセットIDまたは名前が重複・不正です。";return false;}parsed.push_back(std::move(preset));}
  if(!ids.count(0)){error=L"「デフォルト」プリセットがありません。";return false;}output=std::move(parsed);return true;
 }
 static bool write_preset_store(const std::vector<ExporterPreset>& presets){
@@ -143,7 +145,7 @@ static void load_settings() {
  settings.merge_separator=merge_separator==L"half_space"?MergeSeparator::half_space:merge_separator==L"full_space"?MergeSeparator::full_space:MergeSeparator::newline;
  settings.upper_layer_first=read_string(k,L"simultaneous_order",L"upper")==L"upper";
  settings.round_timing=read_string(k,L"round_timing",L"0")==L"1";
- settings.numbers=read_string(k,L"numbers",L"");settings.names=read_string(k,L"names",L"");
+ settings.numbers=read_string(k,L"numbers",L"");settings.names=read_string(k,L"names",L"");settings.name_regex=read_string(k,L"name_regex",L"0")==L"1";
  settings.offset=read_string(k,L"offset",L"0.000");
  settings.offset_enabled=restore_offset_enabled(read_string(k,L"offset_enabled",L""),settings.offset);
  const auto legacy_minimum=read_string(k,L"final_min",L"1.000");
@@ -159,7 +161,7 @@ static bool save_settings() {
  auto put=[&](const wchar_t* n,const std::wstring& v){if(RegSetValueExW(k,n,0,REG_SZ,(const BYTE*)v.c_str(),DWORD((v.size()+1)*sizeof(wchar_t)))!=ERROR_SUCCESS)ok=false;};
  put(L"scope",settings.all?L"all":L"selected");put(L"range",settings.range_all?L"all":L"selected");put(L"text",settings.text?L"1":L"0");put(L"dialogue",settings.dialogue?L"1":L"0");put(L"srtrack",settings.srtrack?L"1":L"0");
  put(L"keep_ruby",settings.keep_ruby?L"1":L"0");put(L"keep_emoji",settings.keep_emoji?L"1":L"0");put(L"reflect_timing",settings.reflect_timing?L"1":L"0");put(L"dialogue_script",settings.dialogue_script?L"1":L"0");put(L"dialogue_script_format",settings.dialogue_script_colon?L"colon":L"quote");put(L"merge_separator_enabled",settings.merge_separator_enabled?L"1":L"0");put(L"merge_separator",settings.merge_separator==MergeSeparator::half_space?L"half_space":settings.merge_separator==MergeSeparator::full_space?L"full_space":L"newline");put(L"simultaneous_order",settings.upper_layer_first?L"upper":L"lower");
- put(L"round_timing",settings.round_timing?L"1":L"0");put(L"offset_enabled",settings.offset_enabled?L"1":L"0");put(L"numbers",settings.numbers);put(L"names",settings.names);put(L"offset",settings.offset);put(L"caption_merge_duration",settings.merge_duration);put(L"caption_extension_duration",settings.extension_duration);put(L"gap_completion_duration",settings.gap_completion);put(L"round_interval",settings.round_interval);
+ put(L"round_timing",settings.round_timing?L"1":L"0");put(L"offset_enabled",settings.offset_enabled?L"1":L"0");put(L"numbers",settings.numbers);put(L"names",settings.names);put(L"name_regex",settings.name_regex?L"1":L"0");put(L"offset",settings.offset);put(L"caption_merge_duration",settings.merge_duration);put(L"caption_extension_duration",settings.extension_duration);put(L"gap_completion_duration",settings.gap_completion);put(L"round_interval",settings.round_interval);
  RegCloseKey(k);return ok;
 }
 static bool parse_layers(const std::wstring& input,std::set<int>& layers) {
@@ -176,10 +178,21 @@ static std::vector<std::wstring> split_names(const std::wstring& input) {
   auto s=input.substr(p,end-p);if(!s.empty()&&s.back()==L'\r')s.pop_back();if(!s.empty())names.push_back(s);p=end+1;}
  return names;
 }
+static bool compile_name_patterns(const std::wstring& input,std::vector<std::wregex>& patterns,std::wstring& error){
+ patterns.clear();size_t start=0,line=1;
+ while(start<=input.size()){
+  size_t end=input.find(L'\n',start);if(end==std::wstring::npos)end=input.size();std::wstring pattern=input.substr(start,end-start);
+  if(!pattern.empty()&&pattern.back()==L'\r')pattern.pop_back();
+  if(!pattern.empty())try{patterns.emplace_back(pattern,std::regex_constants::ECMAScript);}catch(const std::regex_error&){error=L"レイヤー名の正規表現が正しくありません（"+std::to_wstring(line)+L"行目）。";return false;}
+  if(end==input.size())break;start=end+1;++line;
+ }
+ return true;
+}
 static bool validate_preset_settings(const Settings& value,std::wstring& error){
  std::set<int> layers;int64_t offset=0,merge=0,extension=0,gap=0,round=0;
  if(!value.text&&!value.dialogue&&!value.srtrack){error=L"対象Objectを1つ以上選んでください。";return false;}
  if(!value.all&&(!parse_layers(value.numbers,layers)||(layers.empty()&&split_names(value.names).empty()))){error=L"レイヤー番号または名前を指定してください。";return false;}
+ if(value.name_regex){std::vector<std::wregex> patterns;if(!compile_name_patterns(value.names,patterns,error))return false;}
  if(!parse_offset(value.offset,offset)||!parse_offset(value.merge_duration,merge)||!parse_offset(value.extension_duration,extension)||!parse_offset(value.gap_completion,gap)||!parse_offset(value.round_interval,round)||merge<0||extension<0||gap<0||round<0){error=L"秒数の設定が正しくありません。";return false;}
  return true;
 }
@@ -231,7 +244,7 @@ static std::wstring format_seconds(int64_t milliseconds){
 static void set_seconds_text(HWND h,int id,const std::wstring& value){
  int64_t milliseconds=0;SetWindowTextW(exporter_control(h,id),parse_offset(value,milliseconds)?format_seconds(milliseconds).c_str():value.c_str());
 }
-static void enable_scope(HWND h){BOOL enabled=is_checked(h,1011);EnableWindow(exporter_control(h,1001),enabled);EnableWindow(exporter_control(h,1012),enabled);}
+static void enable_scope(HWND h){BOOL enabled=is_checked(h,1011);EnableWindow(exporter_control(h,1001),enabled);EnableWindow(exporter_control(h,1012),enabled);EnableWindow(exporter_control(h,1063),enabled);EnableWindow(exporter_control(h,1064),enabled&&is_checked(h,1063));}
 static void enable_dialogue_script(HWND h){
  const BOOL enabled=is_checked(h,1055);
  EnableWindow(exporter_control(h,1056),enabled);
@@ -248,14 +261,15 @@ static constexpr const wchar_t* preset_placeholder=L"プリセットを選択…
 static uint32_t selected_preset_id=no_preset_id;
 static bool changing_preset_combo=false;
 static void apply_settings_to_dialog(HWND h,const Settings& value){
- set_checked(h,1010,value.all);set_checked(h,1011,!value.all);set_checked(h,1018,value.range_all);set_checked(h,1019,!value.range_all);set_checked(h,1013,value.text);set_checked(h,1014,value.dialogue);set_checked(h,1017,value.srtrack);set_checked(h,1021,value.keep_ruby);set_checked(h,1022,value.keep_emoji);set_checked(h,1025,value.reflect_timing);set_checked(h,1055,value.dialogue_script);set_checked(h,1056,!value.dialogue_script_colon);set_checked(h,1057,value.dialogue_script_colon);set_checked(h,1058,value.merge_separator_enabled);set_checked(h,1059,value.merge_separator==MergeSeparator::newline);set_checked(h,1060,value.merge_separator==MergeSeparator::half_space);set_checked(h,1061,value.merge_separator==MergeSeparator::full_space);set_checked(h,1023,value.upper_layer_first);set_checked(h,1024,!value.upper_layer_first);set_checked(h,1028,value.round_timing);set_checked(h,1054,value.offset_enabled);
+ set_checked(h,1010,value.all);set_checked(h,1011,!value.all);set_checked(h,1018,value.range_all);set_checked(h,1019,!value.range_all);set_checked(h,1013,value.text);set_checked(h,1014,value.dialogue);set_checked(h,1017,value.srtrack);set_checked(h,1021,value.keep_ruby);set_checked(h,1022,value.keep_emoji);set_checked(h,1025,value.reflect_timing);set_checked(h,1055,value.dialogue_script);set_checked(h,1056,!value.dialogue_script_colon);set_checked(h,1057,value.dialogue_script_colon);set_checked(h,1058,value.merge_separator_enabled);set_checked(h,1059,value.merge_separator==MergeSeparator::newline);set_checked(h,1060,value.merge_separator==MergeSeparator::half_space);set_checked(h,1061,value.merge_separator==MergeSeparator::full_space);set_checked(h,1023,value.upper_layer_first);set_checked(h,1024,!value.upper_layer_first);set_checked(h,1028,value.round_timing);set_checked(h,1054,value.offset_enabled);set_checked(h,1063,value.name_regex);
  SetWindowTextW(exporter_control(h,1001),value.numbers.c_str());SetWindowTextW(exporter_control(h,1012),value.names.c_str());set_seconds_text(h,1002,value.offset);set_seconds_text(h,1016,value.merge_duration);set_seconds_text(h,1052,value.extension_duration);set_seconds_text(h,1027,value.gap_completion);set_seconds_text(h,1029,value.round_interval);enable_scope(h);enable_dialogue_script(h);enable_merge_separator(h);
 }
 static bool collect_dialog_settings(HWND h,Settings& next,bool show_error){
- next=settings;next.all=is_checked(h,1010);next.range_all=is_checked(h,1018);next.text=is_checked(h,1013);next.dialogue=is_checked(h,1014);next.numbers=get_text(h,1001);next.names=get_text(h,1012);next.offset=get_text(h,1002);next.merge_duration=get_text(h,1016);next.extension_duration=get_text(h,1052);next.gap_completion=get_text(h,1027);next.round_interval=get_text(h,1029);next.srtrack=is_checked(h,1017);next.keep_ruby=is_checked(h,1021);next.keep_emoji=is_checked(h,1022);next.reflect_timing=is_checked(h,1025);next.dialogue_script=is_checked(h,1055);next.dialogue_script_colon=is_checked(h,1057);next.merge_separator_enabled=is_checked(h,1058);next.merge_separator=is_checked(h,1060)?MergeSeparator::half_space:is_checked(h,1061)?MergeSeparator::full_space:MergeSeparator::newline;next.upper_layer_first=is_checked(h,1023);next.round_timing=is_checked(h,1028);next.offset_enabled=is_checked(h,1054);
+ next=settings;next.all=is_checked(h,1010);next.range_all=is_checked(h,1018);next.text=is_checked(h,1013);next.dialogue=is_checked(h,1014);next.numbers=get_text(h,1001);next.names=get_text(h,1012);next.offset=get_text(h,1002);next.merge_duration=get_text(h,1016);next.extension_duration=get_text(h,1052);next.gap_completion=get_text(h,1027);next.round_interval=get_text(h,1029);next.srtrack=is_checked(h,1017);next.keep_ruby=is_checked(h,1021);next.keep_emoji=is_checked(h,1022);next.reflect_timing=is_checked(h,1025);next.dialogue_script=is_checked(h,1055);next.dialogue_script_colon=is_checked(h,1057);next.merge_separator_enabled=is_checked(h,1058);next.merge_separator=is_checked(h,1060)?MergeSeparator::half_space:is_checked(h,1061)?MergeSeparator::full_space:MergeSeparator::newline;next.upper_layer_first=is_checked(h,1023);next.round_timing=is_checked(h,1028);next.offset_enabled=is_checked(h,1054);next.name_regex=is_checked(h,1063);
  std::set<int> nums;int64_t off,merge,extension,gap,round_interval;
  if(!next.text&&!next.dialogue&&!next.srtrack){if(show_error)MessageBoxW(h,L"対象オブジェクトを1つ以上選んでください。",L"入力エラー",MB_ICONWARNING);return false;}
  if(!next.all&&(!parse_layers(next.numbers,nums)||(nums.empty()&&split_names(next.names).empty()))){if(show_error)MessageBoxW(h,L"レイヤー番号または名前を指定してください。番号の例: 3, 5, 8-10",L"入力エラー",MB_ICONWARNING);return false;}
+ if(next.name_regex){std::vector<std::wregex> patterns;std::wstring error;if(!compile_name_patterns(next.names,patterns,error)){if(show_error)MessageBoxW(h,error.c_str(),L"入力エラー",MB_ICONWARNING);return false;}}
  if(!parse_offset(next.offset,off)||!parse_offset(next.merge_duration,merge)||!parse_offset(next.extension_duration,extension)||!parse_offset(next.gap_completion,gap)||!parse_offset(next.round_interval,round_interval)||merge<0||extension<0||gap<0||round_interval<0){if(show_error)MessageBoxW(h,L"秒数は小数点以下3桁までです。字幕結合時間、字幕延長時間、空白補完時間、クオンタイズは0.000秒以上にしてください。",L"入力エラー",MB_ICONWARNING);return false;}
  next.offset=format_seconds(off);next.merge_duration=format_seconds(merge);next.extension_duration=format_seconds(extension);next.gap_completion=format_seconds(gap);next.round_interval=format_seconds(round_interval);return true;
 }
@@ -397,6 +411,7 @@ static INT_PTR CALLBACK dialog(HWND h,UINT msg,WPARAM w,LPARAM lParam) {
   original_next_proc=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(GetDlgItem(h,1020),GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(next_button_proc)));return TRUE;}
  if(msg==WM_NOTIFY){const auto* notification=reinterpret_cast<const NMHDR*>(lParam);if(notification&&notification->idFrom==exporter_tab_id&&notification->code==TCN_SELCHANGE){show_exporter_tab(h,TabCtrl_GetCurSel(GetDlgItem(h,exporter_tab_id)));return TRUE;}}
  if(msg==WM_COMMAND&&(LOWORD(w)==1010||LOWORD(w)==1011)){enable_scope(h);return TRUE;}
+ if(msg==WM_COMMAND&&LOWORD(w)==1063){enable_scope(h);return TRUE;}
  if(msg==WM_COMMAND&&LOWORD(w)==1055){enable_dialogue_script(h);return TRUE;}
  if(msg==WM_COMMAND&&LOWORD(w)==1058){enable_merge_separator(h);return TRUE;}
  if(msg==WM_COMMAND&&LOWORD(w)==1070&&HIWORD(w)==CBN_SELCHANGE){select_preset_from_combo(h);return TRUE;}
@@ -642,12 +657,18 @@ static void export_subtitles(EDIT_SECTION* edit){
  HWND owner=GetActiveWindow();if(!edit||!edit->info||edit->info->rate<=0||edit->info->scale<=0){add_diagnostic(DiagnosticSeverity::error,L"Exporter",L"EXP-SCENE-INFO",L"シーン情報を取得できません。",L"出力を中止しました。");show_export_failure(owner,diagnostic_start);return;}
  if(DialogBoxParamW(module_handle,MAKEINTRESOURCEW(101),owner,dialog,0)!=IDOK)return;
  ExportDiagnostics diagnostics;
- std::set<int> layers;std::vector<std::wstring> missing;
+ std::set<int> layers;std::vector<std::wstring> missing_names,missing_patterns;
  if(settings.all){for(int i=0;i<=edit->info->layer_max;++i)layers.insert(i);}
- else {parse_layers(settings.numbers,layers);auto names=split_names(settings.names);std::vector<bool> found(names.size(),false);
-  for(int i=0;i<=edit->info->layer_max;++i){LPCWSTR name=edit->get_layer_name(i);if(!name)continue;for(size_t j=0;j<names.size();++j)if(names[j]==name){layers.insert(i);found[j]=true;}}
-  for(size_t j=0;j<names.size();++j)if(!found[j])missing.push_back(names[j]);}
- if(!missing.empty()){std::wstring message=L"次のレイヤー名が見つかりませんでした。\n";for(const auto& n:missing)message+=L"・"+n+L"\n";message+=L"\n見つかった対象で続行しますか？";if(MessageBoxW(owner,message.c_str(),L"SRTrack Exporter",MB_YESNO|MB_ICONWARNING)!=IDYES)return;export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-LAYER-NOT-FOUND",L"指定されたレイヤー名が見つかりません。",L"該当レイヤー名指定のみ無視しました。",L"");}
+ else {parse_layers(settings.numbers,layers);auto names=split_names(settings.names);std::vector<bool> found(names.size(),false);std::vector<std::wregex> patterns;std::wstring pattern_error;
+  if(settings.name_regex&&!compile_name_patterns(settings.names,patterns,pattern_error)){MessageBoxW(owner,pattern_error.c_str(),L"入力エラー",MB_ICONWARNING);return;}
+  for(int i=0;i<=edit->info->layer_max;++i){LPCWSTR name=edit->get_layer_name(i);if(!name)continue;for(size_t j=0;j<names.size();++j){const bool match=settings.name_regex?std::regex_match(name,patterns[j]):names[j]==name;if(match){layers.insert(i);found[j]=true;}}}
+  for(size_t j=0;j<names.size();++j)if(!found[j])(settings.name_regex?missing_patterns:missing_names).push_back(names[j]);}
+ if(!missing_names.empty()||!missing_patterns.empty()){std::wstring message;
+  if(!missing_names.empty()){message+=L"次のレイヤー名が見つかりませんでした。\n";for(const auto& n:missing_names)message+=L"・"+n+L"\n";}
+  if(!missing_patterns.empty()){if(!message.empty())message+=L"\n";message+=L"次のレイヤー名パターンが一致しませんでした。\n";for(const auto& n:missing_patterns)message+=L"・"+n+L"\n";}
+  message+=L"\n見つかった対象で続行しますか？";if(MessageBoxW(owner,message.c_str(),L"SRTrack Exporter",MB_YESNO|MB_ICONWARNING)!=IDYES)return;
+  if(!missing_names.empty())export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-LAYER-NOT-FOUND",L"指定されたレイヤー名が見つかりません。",L"該当レイヤー名指定のみ無視しました。",L"");
+  if(!missing_patterns.empty())export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-LAYER-PATTERN-NOT-FOUND",L"指定されたレイヤー名パターンが一致しません。",L"該当レイヤー名パターンのみ無視しました。",L"");}
  const bool range_available=edit->info->select_range_start>=0&&edit->info->select_range_end>=edit->info->select_range_start;
  std::vector<SourceTimedCaption> sources;size_t source_order=0,caption_count=0,srt_count=0;
  for(int layer:layers){int pos=0;while(pos<=edit->info->frame_max){auto obj=edit->find_object(layer,pos);if(!obj)break;auto loc=edit->get_object_layer_frame(obj);if(loc.layer!=layer||loc.end<pos||loc.end==INT_MAX){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-OBJECT-LOCATION",L"オブジェクトのタイムライン範囲を取得できません。",L"このレイヤーでは、該当オブジェクト以降を確認できませんでした。",L"",&loc);break;}
