@@ -178,21 +178,20 @@ static std::vector<std::wstring> split_names(const std::wstring& input) {
   auto s=input.substr(p,end-p);if(!s.empty()&&s.back()==L'\r')s.pop_back();if(!s.empty())names.push_back(s);p=end+1;}
  return names;
 }
-static bool compile_name_patterns(const std::wstring& input,std::vector<std::wregex>& patterns,std::wstring& error){
- patterns.clear();size_t start=0,line=1;
- while(start<=input.size()){
-  size_t end=input.find(L'\n',start);if(end==std::wstring::npos)end=input.size();std::wstring pattern=input.substr(start,end-start);
-  if(!pattern.empty()&&pattern.back()==L'\r')pattern.pop_back();
-  if(!pattern.empty())try{patterns.emplace_back(pattern,std::regex_constants::ECMAScript);}catch(const std::regex_error&){error=L"レイヤー名の正規表現が正しくありません（"+std::to_wstring(line)+L"行目）。";return false;}
-  if(end==input.size())break;start=end+1;++line;
+struct CompiledNamePattern { size_t index; std::wregex expression; };
+static void compile_name_patterns(const std::vector<std::wstring>& names,std::vector<CompiledNamePattern>& patterns,std::vector<std::wstring>& invalid_patterns){
+ patterns.clear();invalid_patterns.clear();
+ for(size_t index=0;index<names.size();++index){
+  try{patterns.push_back({index,std::wregex(names[index],std::regex_constants::ECMAScript)});}
+  catch(const std::regex_error&){invalid_patterns.push_back(names[index]);}
  }
- return true;
 }
+// Preset persistence validates values required to store and restore settings.
+// Regex syntax is deliberately evaluated only when an export uses the pattern.
 static bool validate_preset_settings(const Settings& value,std::wstring& error){
  std::set<int> layers;int64_t offset=0,merge=0,extension=0,gap=0,round=0;
  if(!value.text&&!value.dialogue&&!value.srtrack){error=L"対象Objectを1つ以上選んでください。";return false;}
  if(!value.all&&(!parse_layers(value.numbers,layers)||(layers.empty()&&split_names(value.names).empty()))){error=L"レイヤー番号または名前を指定してください。";return false;}
- if(value.name_regex){std::vector<std::wregex> patterns;if(!compile_name_patterns(value.names,patterns,error))return false;}
  if(!parse_offset(value.offset,offset)||!parse_offset(value.merge_duration,merge)||!parse_offset(value.extension_duration,extension)||!parse_offset(value.gap_completion,gap)||!parse_offset(value.round_interval,round)||merge<0||extension<0||gap<0||round<0){error=L"秒数の設定が正しくありません。";return false;}
  return true;
 }
@@ -269,7 +268,6 @@ static bool collect_dialog_settings(HWND h,Settings& next,bool show_error){
  std::set<int> nums;int64_t off,merge,extension,gap,round_interval;
  if(!next.text&&!next.dialogue&&!next.srtrack){if(show_error)MessageBoxW(h,L"対象オブジェクトを1つ以上選んでください。",L"入力エラー",MB_ICONWARNING);return false;}
  if(!next.all&&(!parse_layers(next.numbers,nums)||(nums.empty()&&split_names(next.names).empty()))){if(show_error)MessageBoxW(h,L"レイヤー番号または名前を指定してください。番号の例: 3, 5, 8-10",L"入力エラー",MB_ICONWARNING);return false;}
- if(next.name_regex){std::vector<std::wregex> patterns;std::wstring error;if(!compile_name_patterns(next.names,patterns,error)){if(show_error)MessageBoxW(h,error.c_str(),L"入力エラー",MB_ICONWARNING);return false;}}
  if(!parse_offset(next.offset,off)||!parse_offset(next.merge_duration,merge)||!parse_offset(next.extension_duration,extension)||!parse_offset(next.gap_completion,gap)||!parse_offset(next.round_interval,round_interval)||merge<0||extension<0||gap<0||round_interval<0){if(show_error)MessageBoxW(h,L"秒数は小数点以下3桁までです。字幕結合時間、字幕延長時間、空白補完時間、クオンタイズは0.000秒以上にしてください。",L"入力エラー",MB_ICONWARNING);return false;}
  next.offset=format_seconds(off);next.merge_duration=format_seconds(merge);next.extension_duration=format_seconds(extension);next.gap_completion=format_seconds(gap);next.round_interval=format_seconds(round_interval);return true;
 }
@@ -659,16 +657,17 @@ static void export_subtitles(EDIT_SECTION* edit){
  ExportDiagnostics diagnostics;
  std::set<int> layers;std::vector<std::wstring> missing_names,missing_patterns;
  if(settings.all){for(int i=0;i<=edit->info->layer_max;++i)layers.insert(i);}
- else {parse_layers(settings.numbers,layers);auto names=split_names(settings.names);std::vector<bool> found(names.size(),false);std::vector<std::wregex> patterns;std::wstring pattern_error;
-  if(settings.name_regex&&!compile_name_patterns(settings.names,patterns,pattern_error)){MessageBoxW(owner,pattern_error.c_str(),L"入力エラー",MB_ICONWARNING);return;}
-  for(int i=0;i<=edit->info->layer_max;++i){LPCWSTR name=edit->get_layer_name(i);if(!name)continue;for(size_t j=0;j<names.size();++j){const bool match=settings.name_regex?std::regex_match(name,patterns[j]):names[j]==name;if(match){layers.insert(i);found[j]=true;}}}
-  for(size_t j=0;j<names.size();++j)if(!found[j])(settings.name_regex?missing_patterns:missing_names).push_back(names[j]);}
+ else {parse_layers(settings.numbers,layers);auto names=split_names(settings.names);std::vector<bool> found(names.size(),false);std::vector<CompiledNamePattern> patterns;std::vector<std::wstring> invalid_patterns;
+  if(settings.name_regex)compile_name_patterns(names,patterns,invalid_patterns);
+  for(int i=0;i<=edit->info->layer_max;++i){LPCWSTR name=edit->get_layer_name(i);if(!name)continue;if(settings.name_regex){for(const auto& pattern:patterns)if(std::regex_match(name,pattern.expression)){layers.insert(i);found[pattern.index]=true;}}else for(size_t j=0;j<names.size();++j)if(names[j]==name){layers.insert(i);found[j]=true;}}
+  for(size_t j=0;j<names.size();++j)if(!found[j]&&(!settings.name_regex||std::none_of(invalid_patterns.begin(),invalid_patterns.end(),[&](const std::wstring& pattern){return pattern==names[j];})))(settings.name_regex?missing_patterns:missing_names).push_back(names[j]);
+  if(!invalid_patterns.empty())export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-LAYER-PATTERN-INVALID",L"指定されたレイヤー名パターンが正しくありません。",L"該当行を無視しました。",L"");}
  if(!missing_names.empty()||!missing_patterns.empty()){std::wstring message;
   if(!missing_names.empty()){message+=L"次のレイヤー名が見つかりませんでした。\n";for(const auto& n:missing_names)message+=L"・"+n+L"\n";}
   if(!missing_patterns.empty()){if(!message.empty())message+=L"\n";message+=L"次のレイヤー名パターンが一致しませんでした。\n";for(const auto& n:missing_patterns)message+=L"・"+n+L"\n";}
   message+=L"\n見つかった対象で続行しますか？";if(MessageBoxW(owner,message.c_str(),L"SRTrack Exporter",MB_YESNO|MB_ICONWARNING)!=IDYES)return;
   if(!missing_names.empty())export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-LAYER-NOT-FOUND",L"指定されたレイヤー名が見つかりません。",L"該当レイヤー名指定のみ無視しました。",L"");
-  if(!missing_patterns.empty())export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-LAYER-PATTERN-NOT-FOUND",L"指定されたレイヤー名パターンが一致しません。",L"該当レイヤー名パターンのみ無視しました。",L"");}
+  if(!missing_patterns.empty())export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-LAYER-PATTERN-NOT-FOUND",L"指定されたパターンに一致するレイヤー名が見つかりません。",L"該当レイヤー名パターンのみ無視しました。",L"");}
  const bool range_available=edit->info->select_range_start>=0&&edit->info->select_range_end>=edit->info->select_range_start;
  std::vector<SourceTimedCaption> sources;size_t source_order=0,caption_count=0,srt_count=0;
  for(int layer:layers){int pos=0;while(pos<=edit->info->frame_max){auto obj=edit->find_object(layer,pos);if(!obj)break;auto loc=edit->get_object_layer_frame(obj);if(loc.layer!=layer||loc.end<pos||loc.end==INT_MAX){export_diagnostic(diagnostics,DiagnosticSeverity::warning,L"EXP-OBJECT-LOCATION",L"オブジェクトのタイムライン範囲を取得できません。",L"このレイヤーでは、該当オブジェクト以降を確認できませんでした。",L"",&loc);break;}
