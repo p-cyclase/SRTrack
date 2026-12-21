@@ -17,20 +17,18 @@ BEGIN
     GROUPBOX "対象時間範囲", 1031, 8, 5, 320, 30
     AUTORADIOBUTTON "シーン全体", 1018, 17, 17, 110, 12, WS_GROUP
     AUTORADIOBUTTON "フレーム範囲選択", 1019, 165, 17, 135, 12
-    GROUPBOX "対象レイヤー", 1032, 8, 39, 320, 110
+    GROUPBOX "対象レイヤー", 1032, 8, 39, 320, 94
     AUTORADIOBUTTON "すべてのレイヤー", 1010, 17, 51, 120, 12, WS_GROUP
     AUTORADIOBUTTON "レイヤーを指定する", 1011, 165, 51, 120, 12
-    LTEXT "番号（例: 3, 5, 8-10）", 1033, 17, 68, 130, 11
-    EDITTEXT 1001, 160, 67, 160, 12, ES_AUTOHSCROLL
-    LTEXT "名前（1行に1件）", 1034, 17, 86, 130, 11
-    EDITTEXT 1012, 160, 83, 160, 34, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX "正規表現として扱う", 1063, 160, 120, 120, 12
-    LTEXT "正規表現はレイヤー名全体に一致します。", 1064, 160, 134, 160, 10
-    LTEXT "番号・名前で同じレイヤーが対象になる場合、重複せず１回だけ出力されます。", 1035, 17, 136, 135, 22
-    GROUPBOX "対象オブジェクト", 1036, 8, 153, 320, 30
-    AUTOCHECKBOX "テキスト", 1013, 17, 162, 65, 12
-    AUTOCHECKBOX "SRTrack Object", 1017, 90, 162, 95, 12
-    AUTOCHECKBOX "セリフ準備（PSDToolkit）", 1014, 190, 162, 130, 12
+    LTEXT "番号（例: 3, 5, 8-10）", 1033, 25, 67, 112, 11
+    EDITTEXT 1001, 145, 67, 175, 12, ES_AUTOHSCROLL
+    LTEXT "名前（1行に1件）", 1034, 25, 83, 112, 11
+    EDITTEXT 1012, 145, 83, 175, 34, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX "正規表現", 1063, 25, 97, 65, 12
+    GROUPBOX "対象オブジェクト", 1036, 8, 137, 320, 30
+    AUTOCHECKBOX "テキスト", 1013, 17, 146, 65, 12
+    AUTOCHECKBOX "SRTrack Object", 1017, 90, 146, 95, 12
+    AUTOCHECKBOX "セリフ準備（PSDToolkit）", 1014, 190, 146, 130, 12
 END
 
 104 DIALOGEX 0, 0, 336, 198
@@ -42,7 +40,7 @@ BEGIN
     AUTOCHECKBOX "絵文字をカッコ書きで残す", 1022, 175, 15, 145, 12
     LTEXT "ルビ・絵文字以外の制御文字、スクリプトなどは削除されます。", 1046, 17, 30, 295, 10
     AUTOCHECKBOX "待機・クリアを反映", 1025, 17, 46, 145, 12
-    LTEXT "待機・表示速度・文字数を反映し、クリアで字幕を区切ります。", 1050, 17, 60, 295, 10
+    LTEXT "待機時間・表示速度・文字数を反映し、待機・クリアで字幕を区切ります。", 1050, 17, 60, 295, 10
     GROUPBOX "PSDToolKit", 1062, 8, 83, 320, 55
     AUTOCHECKBOX "セリフ準備を台本形式に変換", 1055, 17, 93, 170, 12
     AUTORADIOBUTTON "キャラクターID「テキスト」", 1056, 28, 109, 125, 12, WS_GROUP

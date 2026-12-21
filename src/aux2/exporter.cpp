@@ -244,7 +244,7 @@ static std::wstring format_seconds(int64_t milliseconds){
 static void set_seconds_text(HWND h,int id,const std::wstring& value){
  int64_t milliseconds=0;SetWindowTextW(exporter_control(h,id),parse_offset(value,milliseconds)?format_seconds(milliseconds).c_str():value.c_str());
 }
-static void enable_scope(HWND h){BOOL enabled=is_checked(h,1011);EnableWindow(exporter_control(h,1001),enabled);EnableWindow(exporter_control(h,1012),enabled);EnableWindow(exporter_control(h,1063),enabled);EnableWindow(exporter_control(h,1064),enabled&&is_checked(h,1063));}
+static void enable_scope(HWND h){BOOL enabled=is_checked(h,1011);EnableWindow(exporter_control(h,1001),enabled);EnableWindow(exporter_control(h,1012),enabled);EnableWindow(exporter_control(h,1063),enabled);}
 static void enable_dialogue_script(HWND h){
  const BOOL enabled=is_checked(h,1055);
  EnableWindow(exporter_control(h,1056),enabled);
